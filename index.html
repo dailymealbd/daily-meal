@@ -1576,6 +1576,161 @@ header.top{transition:transform .26s var(--ease-out),background-color .25s ease,
 .water-glasses-row button.on{background:var(--soft-blue);color:var(--blue);border-color:var(--blue)}
 .water-more-btn{display:flex;width:100%;margin-top:10px;white-space:nowrap;font-size:16.5px}
 @media(max-width:380px){.water-home-head>b{font-size:14px}.water-home-count{font-size:13px}.water-glasses-row{gap:4px}.water-more-btn{font-size:15.5px}}
+
+/* ===== Facebook-like clean UI + no vertical button text (2026-12-16) =====
+   One calm system everywhere: normal-size button text (never header-like),
+   list rows with a small icon, label left, value/chevron right, subtle
+   dividers. Gradient stays only on the main call-to-action. Every flex/grid
+   child may shrink (min-width:0) and text wraps by word, so a label can
+   never collapse into one character per line, even at 320px. */
+:root{--radius:16px;--shadow:0 1px 2px rgba(14,43,58,.06)}
+body{font-size:15px;line-height:1.5}
+.wrap{padding:12px 12px 28px}
+.card{border-radius:16px;padding:16px;margin:10px 0;box-shadow:var(--shadow)}
+.card h2{font-size:17px;font-weight:650;line-height:1.35;flex-wrap:wrap}
+.card h3,h3{font-size:15.5px;font-weight:650;line-height:1.4;flex-wrap:wrap}
+.sub{font-size:13.5px;line-height:1.5}
+label{font-size:13.5px;font-weight:600;color:var(--dim);margin:16px 0 6px}
+input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{
+ min-height:46px;font-size:15px;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+button{font-weight:600;overflow-wrap:break-word;word-break:normal}
+button svg{flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:44px;min-width:0;padding:10px 16px;border-radius:10px;border:0;
+ background:var(--grad);color:var(--on-grad);font-size:15px;font-weight:600;
+ line-height:1.35;text-align:center;white-space:normal;box-shadow:none}
+.btn.small{min-height:40px;padding:8px 12px;font-size:13.5px;border-radius:9px}
+.btn.primary-big{min-height:48px;padding:12px 18px;font-size:16px;font-weight:650;box-shadow:none}
+.btn.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn.ghost{background:transparent;color:var(--blue);border:0;box-shadow:none}
+.btn.warn{background:var(--soft-red);color:var(--soft-red-text);border:1px solid transparent}
+.btn.block{display:flex;width:100%}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid2>*,.grid3>*{min-width:0}
+.row>*{min-width:0}
+/* header: brand shrinks with ellipsis, Notification/Menu keep full tap size */
+.top-in{gap:6px;padding:6px 10px}
+.brand-wrap{flex:1 1 auto;min-width:0}
+.brand-col{min-width:0}
+.brand-name{font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header-line{max-width:100%;font-size:12px}
+.header-line span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{flex:none;min-width:54px;min-height:48px;padding:4px 6px;border-radius:12px}
+.icon-btn span{font-size:11px;font-weight:600;white-space:nowrap}
+/* bottom nav */
+nav.bottom button{font-size:11.5px;font-weight:600;min-height:60px;min-width:0}
+nav.bottom button span{white-space:nowrap}
+/* segmented / sub-nav / jump rows: equal columns that can shrink, words wrap */
+.seg,.subnav,.jump{display:grid;gap:6px}
+.seg,.seg3,.jump,.subnav,.subnav.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg button,.subnav button,.jump button{min-width:0;min-height:44px;padding:8px 4px;
+ font-size:13.5px;font-weight:600;line-height:1.3;border-radius:10px;white-space:normal}
+.subnav{overflow:visible}
+.subnav button{font-size:13px;padding:7px 2px;flex-direction:column;gap:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-width:0;min-height:40px;padding:8px 12px;font-size:13.5px;font-weight:600;
+ line-height:1.3;border-radius:999px;white-space:normal}
+.budget-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.budget-chips button{min-width:0;min-height:46px;font-size:14.5px;font-weight:650;border-radius:10px}
+/* meal answer + recipe action rows */
+.meal-yn{min-width:0;min-height:44px;padding:9px 10px;font-size:14px;font-weight:600;line-height:1.35;border-radius:10px;white-space:normal}
+.meal-act-btn,.meal-row-actions .btn{min-width:0;font-size:13px;padding:8px 4px;white-space:normal}
+.deduct-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.deduct-seg button{min-width:0;min-height:48px;padding:9px 10px;font-size:13.5px;font-weight:600;line-height:1.35;border-radius:10px;white-space:normal}
+.fasting-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fasting-choice button{min-width:0;padding:10px;font-size:14px;border-radius:12px}
+.fasting-choice b{font-size:14.5px;font-weight:650}
+.fasting-choice small{font-size:12.5px}
+/* home tiles + priority cards */
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-tile{min-width:0;min-height:74px;padding:12px;border-radius:14px}
+.home-tile b{font-size:14.5px;font-weight:650;line-height:1.35}
+.priority-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.priority-card{min-width:0;padding:12px;border-radius:14px;text-align:left}
+.priority-card b{font-size:14.5px;font-weight:650}
+.priority-card small{font-size:12.5px}
+/* mode / onboarding choices: calm cards, not headers */
+.mode-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:560px){.mode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.mode-card{min-width:0;min-height:96px;padding:14px 10px;border-radius:14px}
+.mode-card b{font-size:15px;font-weight:650;line-height:1.35}
+.ob-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:10px}
+/* ===== Settings + Menu: Facebook-style list ===== */
+.settings-top{display:block;background:var(--surface);border:1px solid var(--border);
+ border-radius:16px;overflow:hidden;margin:10px 0;box-shadow:var(--shadow)}
+.settings-top button{display:flex;align-items:center;gap:12px;width:100%;min-width:0;
+ min-height:54px;padding:10px 14px;border:0;border-radius:0;background:transparent;
+ text-align:left;box-shadow:none}
+.settings-top button+button{border-top:1px solid var(--border)}
+.settings-top button:active{background:var(--surface2)}
+.settings-top button.on{background:var(--soft-blue)}
+.settings-top .ic{flex:none;width:36px;height:36px;border-radius:50%;display:flex;
+ align-items:center;justify-content:center;background:var(--surface2);color:var(--blue)}
+.settings-top .ic svg{width:19px;height:19px}
+.settings-top .grow{flex:1 1 auto;min-width:0}
+.settings-top b{display:block;font-size:15px;font-weight:600;line-height:1.35;color:var(--text)}
+.settings-top small{display:block;font-size:12.5px;font-weight:500;color:var(--dim);line-height:1.4}
+.settings-top button>svg{flex:none;width:18px;height:18px;color:var(--dim)}
+.menu-item{display:flex;align-items:center;gap:12px;width:100%;min-width:0;min-height:52px;
+ padding:10px 6px;border-top:1px solid var(--border);font-size:15px;font-weight:550;
+ line-height:1.4;text-align:left;background:transparent}
+.menu-item>svg:first-child{flex:none;width:21px;height:21px;color:var(--blue)}
+.menu-item>svg:last-child{flex:none;width:17px;height:17px;color:var(--dim)}
+.menu-item .grow{flex:1 1 auto;min-width:0}
+.menu-item b{font-weight:600}
+.feature-list h4{font-size:13px;font-weight:650;color:var(--dim);margin:16px 0 2px}
+.settings-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+.settings-actions .btn{justify-content:flex-start;padding:11px 14px}
+.switch-line{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.switch-group{display:flex;align-items:center;gap:8px;min-width:0}
+.switch-label{font-size:13.5px;font-weight:600;color:var(--dim);white-space:nowrap}
+.notif-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.notif-row .grow{flex:1 1 auto;min-width:0}
+.notif-row b{font-size:15px;font-weight:600}
+.notif-row small{font-size:12.5px;color:var(--dim)}
+/* sheet: plain dim backdrop (no full-screen blur = no freeze), calm head */
+.overlay,.nutri-modal,.install-backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+.sheet{border-radius:20px;box-shadow:0 12px 36px rgba(5,22,34,.28)}
+.sheet-head{backdrop-filter:none;-webkit-backdrop-filter:none;padding:10px 4px}
+.sheet-head h2{font-size:17px;font-weight:650;min-width:0;flex-wrap:wrap}
+.close-btn{flex:none;width:38px;height:38px;min-width:38px;min-height:38px;border-radius:50%;
+ background:var(--surface2);color:var(--dim)}
+.toast{pointer-events:none;font-size:14.5px;font-weight:600}
+.toast .toast-ok{pointer-events:auto;min-height:40px;padding:8px 14px;border-radius:9px;
+ background:var(--grad);color:var(--on-grad);font-weight:650}
+.install-card{border-radius:18px;padding:18px}
+.install-card h3{font-size:16.5px;font-weight:650}
+/* tables and rows never squeeze text vertical */
+.table-wrap{overflow-x:visible}
+table{width:100%;border-collapse:collapse}
+td,th{overflow-wrap:break-word;word-break:normal}
+.list li{min-width:0}
+.badge{font-size:11.5px;font-weight:650;white-space:normal}
+.stat b{font-size:16px}
+@media(max-width:380px){
+ .btn{font-size:14.5px;padding:10px 12px}
+ .grid3 .btn,.meal-act-btn{font-size:12.5px;padding:8px 2px}
+ .subnav button{font-size:11.5px}
+ .icon-btn{min-width:50px}
+ .brand-name{font-size:16px}
+}
+@media(max-width:340px){
+ .home-grid{gap:8px}
+ .seg4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .deduct-seg,.fasting-choice{grid-template-columns:minmax(0,1fr)}
+ .seg button,.jump button{font-size:12.5px}
+}
+
+/* Header never clips Notification/Menu; install offer never blocks taps */
+.brand-wrap{overflow:hidden}
+.brand-name,.header-line{max-width:100%;min-width:0}
+.header-line{display:flex;align-items:center;gap:4px}
+.install-backdrop{inset:0;background:none;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:16px}
+.install-card{pointer-events:auto;width:100%;max-width:460px;margin:0;max-height:88dvh}
+.card.hero .btn.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
 </style>
 </head>
 <body>
@@ -4092,7 +4247,7 @@ function updateStorageStatus(){const el=document.getElementById("storage-status"
  el.textContent=txt;
  try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{
   if(e&&e.usage!=null)el.textContent=txt+" "+t("ব্যবহৃত জায়গা প্রায় ","Storage used about ")+Math.max(1,Math.round(e.usage/1024))+" KB."}).catch(()=>{})}catch(e){}}
-function save(){planKeyDirty=true;requestPersist();try{schedulePushSync()}catch(e){}try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){
+function save(){planKeyDirty=true;scoreVersion++;requestPersist();try{schedulePushSync()}catch(e){}try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){
   try{const slim=JSON.parse(JSON.stringify(S));[...slim.members,...(slim.archivedMembers||[])].forEach(m=>{if(m.photo&&m.photo.length>40000)m.photo=""});
    localStorage.setItem(LS_KEY,JSON.stringify(slim));toast(t("জায়গা কম বলে বড় ছবি ছাড়া সংরক্ষণ হয়েছে, তথ্য সুরক্ষিত কপি নিন","Saved without large photos (storage full), please take a backup"))}
   catch(e2){toast(t("সংরক্ষণ করা যায়নি, সেটিংস থেকে তথ্য সুরক্ষিত কপি নিয়ে ডেটা হালকা করুন","Could not save, take a backup in Settings and lighten data"))}}}
@@ -4117,7 +4272,7 @@ let tab="home",overlay=null,obStep=0,obError="",toastMsg="",toastTimer=null;
 var planKeyDirty=true,planKeyCheap="";
 let recipeFilter={cat:"all",foodCat:"all",q:"",seasonOnly:false,budgetOnly:true,slot:"all",time:0,nutrition:"all",prefOnly:false};
 let mealsSection="plan7",shoppingSection="home",storageSubsection="add",profileSection="members";
-let storageCat="all",storageQ="",storageListQ="",storageAddSeg="all",bazaarMode="today",settingsSection="app";
+let storageCat="all",storageQ="",storageListQ="",storageAddSeg="all",bazaarMode="today",settingsSection="app",priceQ="";
 let storageOpenCats=new Set();
 let bulkSel={},lastPantryBulkMsg="",lastBazaarBulkMsg=null,pendingBazaarStock=null;
 let cravingMood="",cravingResult=null,outsideSel="",outsideKcal=0,outsideQ="",outsideQty=1,outsideCost="",outsideMemberId="",outsideEditId=null,outsideDeduct=null;
@@ -4128,6 +4283,7 @@ let mealFlow=null,tipsQ="",tipCat="all",tipMemberId=null;
 // smoothness state: entrance animation only on real page/sheet changes
 let lastRenderedTab=null,lastRenderedOverlay=null,lastRenderedObStep=null,lastRenderedSettingsSection=null,lastRenderedLang=null,lastRenderedOnboarded=null;
 let lastBellCount=null,pendingGuestPop=false,pendingNextMealPop=false,themeAnimTimer=null,overlayClosing=false;
+let scoreVersion=0;const scoreCache=new Map();
 const reducedMotion=()=>!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 const scrollTopInstant=()=>window.scrollTo({top:0,left:0,behavior:"instant"});
 
@@ -4187,7 +4343,7 @@ function renderInstallPrompt(){const el=$("#install-prompt");if(!el)return;
   "</div></div>";
  startInstallCountdown()}
 function maybeShowInstallPrompt(){
- if(installShown||installState()||isStandaloneApp())return;
+ if(installShown||installState()||isStandaloneApp()||!S.onboarded)return;
  installShown=true;renderInstallPrompt()}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;
  if(installShown&&!installState())renderInstallPrompt();
@@ -5328,7 +5484,7 @@ function clockCardHtml(){const now=new Date();const st=homeMealState(now);
  const reportHtml=hasEarlier?report.replace("connected-report","connected-report report-standalone"):report;
  return '<div class="home-top"><div class="home-top-row">'+left+right+"</div>"+nextBox+earlierBoxes+allBtn+reportHtml+"</div>"}
 let lastNextKey="";
-setInterval(()=>{const el=document.getElementById("live-clock");if(!el)return;const now=new Date();
+setInterval(()=>{if(document.hidden)return;const el=document.getElementById("live-clock");if(!el)return;const now=new Date();
  const txt=fmtClockDigits(now);if(el.textContent!==txt)el.textContent=txt;
  if(fastingMode()==="islamic"&&S.fasting.appliedDate!==todayStr()&&!S.fasting.manualOverride)applyRamadanToday();
  const st=homeMealState(now);
@@ -7114,7 +7270,7 @@ function needsRecipeScore(r){if(!r||r.empty)return 0;
  if(needsScoreCache.has(cacheKey))return needsScoreCache.get(cacheKey);
  const ids=r.ingredients.map(i=>i.food);let sc=0;
  const goals=new Set(S.members.map(m=>memberGoal(m)));
- const cats=new Set(S.members.map(m=>memberCategory(m)));
+ const cats=new Set(S.members.map(m=>memberCategory(m).id));
  const proteinCount=ids.filter(id=>["fish","meat","eggdairy"].includes(categoryOfFoodId(id))||["masoor","mug","chola","soybean"].includes(id)).length;
  const n=recipeNutrients(r);const mult=mealMult(r);
  const proteinPerMeal=n.protein/mult,fibrePerMeal=n.fibre/mult,calciumPerMeal=n.calcium/mult;
@@ -7185,7 +7341,8 @@ function needsHtml(){
 // Monthly score: max 3000 = round(sum of daily scores / (daysInMonth*100) * 3000),
 // so a perfect month scores exactly 3000 in a 28, 29, 30 or 31 day month
 // (short months get the bonus automatically through the scaling).
-function dailyScoreFor(date){
+function dailyScoreFor(date){const ck=scoreVersion+"|"+date;if(scoreCache.has(ck))return scoreCache.get(ck);const out=dailyScoreCalc(date);if(scoreCache.size>400)scoreCache.clear();scoreCache.set(ck,out);return out}
+function dailyScoreCalc(date){
  const mp=date.slice(0,7),dayOfMonth=+date.slice(8,10);
  const daysInMonth=new Date(+date.slice(0,4),+date.slice(5,7),0).getDate();
  const defs=mealDefs();let mealPts=0,answered=0;
@@ -7618,15 +7775,14 @@ function renderMealsPage(){let h='<div class="enter">'+subNavHtml([["plan7","cal
 function shoppingTilesHtml(){
  const buy=bazaarData("today");const buyCount=buy.items.length+buy.spices.length;
  const monthSpend=(S.spendLog||[]).filter(x=>String(x.date).startsWith(todayStr().slice(0,7))).reduce((a,x)=>a+(+x.amount||0),0);
- const tiles=[
-  ["list","basket","#0B6FA4",t("বাজারের তালিকা","Bazaar list"),buyCount?t("আজ কিনতে হবে ","To buy today ")+bnNum(buyCount)+" "+t("টি জিনিস","item(s)"):t("আজ কেনার কিছু নেই","Nothing to buy today")],
-  ["storage","storage","#0E7490",t("ঘরের বাজার","Home bazaar"),S.pantry.length?bnNum(S.pantry.length)+" "+t("ঘরে আছে","at home"):t("মজুদ যোগ করুন","Add stock")],
-  ["spend","budget","#1493D6",t("খরচের হিসাব","Spending"),t("এই মাসে ","This month ")+money(monthSpend)],
-  ["plan","calendar","#0B7A6E",t("কেনার পরিকল্পনা","Shopping schedule"),S.shopping==="daily"?t("প্রতিদিন বাজার","Daily bazaar"):S.shopping==="weekly"?t("সাপ্তাহিক বাজার","Weekly bazaar"):t("মাসিক বাজার","Monthly bazaar")],
-  ["prices","market","#084E78",t("দাম সম্পর্কে","About prices"),t("দাম: ","Prices: ")+priceDateLabel()]];
- return ""+
-  '<div class="home-grid" role="navigation" aria-label="'+t("বাজারের অপশন","Bazaar options")+'">'+
-  tiles.map(([v,ic,color,label,sub])=>'<button type="button" class="home-tile" style="--tile:'+color+'" data-act="shopping-sec" data-v="'+v+'"><span class="tile-ic">'+icon(ic,30)+"</span><b>"+esc(label)+"</b></button>").join("")+"</div>"}
+ const rows=[
+  ["list","basket",t("বাজারের তালিকা","Bazaar list"),buyCount?t("আজ কিনতে হবে ","To buy today ")+bnNum(buyCount)+" "+t("টি জিনিস","item(s)"):t("আজ কেনার কিছু নেই","Nothing to buy today")],
+  ["storage","storage",t("ঘরের বাজার","Home bazaar"),S.pantry.length?bnNum(S.pantry.length)+" "+t("টি জিনিস ঘরে আছে","item(s) at home"):t("মজুদ যোগ করুন","Add stock")],
+  ["spend","budget",t("খরচের হিসাব","Spending"),t("এই মাসে ","This month ")+money(monthSpend)],
+  ["plan","gear",t("বাজারের settings","Bazaar settings"),S.shopping==="daily"?t("প্রতিদিন বাজার","Daily bazaar"):S.shopping==="weekly"?t("সাপ্তাহিক বাজার","Weekly bazaar"):t("মাসিক বাজার","Monthly bazaar")],
+  ["prices","market",t("আজকের দাম জানুন","Today's prices"),t("দাম: ","Prices: ")+priceDateLabel()]];
+ return '<div class="settings-top" role="navigation" aria-label="'+t("বাজারের অপশন","Bazaar options")+'">'+
+  rows.map(([v,ic,label,sub])=>'<button type="button" data-act="shopping-sec" data-v="'+v+'"><span class="ic">'+icon(ic,20)+'</span><span class="grow"><b>'+esc(label)+"</b><small>"+esc(sub)+"</small></span>"+icon("chevron",18)+"</button>").join("")+"</div>"}
 function renderShoppingPage(){
  if(shoppingSection==="home"||!["list","storage","spend","plan","prices"].includes(shoppingSection))
   return '<div class="enter">'+shoppingTilesHtml()+"</div>";
@@ -7822,8 +7978,8 @@ function homeMoreHtml(){
    ["shopping-go","basket",t("বাজারের তালিকা","Bazaar list"),"list"],
    ["shopping-go","storage",t("ঘরের বাজার","Home bazaar"),"storage"],
    ["shopping-go","budget",t("কেনার তারিখ ও আসল খরচ","Purchase dates & actual spending"),"spend"],
-   ["shopping-go","calendar",t("কেনার পরিকল্পনা","Shopping schedule"),"plan"],
-   ["shopping-go","market",t("দাম সম্পর্কে","About prices"),"prices"],
+   ["shopping-go","gear",t("বাজারের settings","Bazaar settings"),"plan"],
+   ["shopping-go","market",t("আজকের দাম জানুন","Today prices"),"prices"],
    ["settings","market",t("এলাকার দাম","Local prices"),"prices"]]],
   [t("প্রোফাইল","Profile"),[
    ["goto-family",isSolo()?"user":"family",isSolo()?t("আমার প্রোফাইল","My profile"):t("পরিবারের সদস্য","Family members"),""],
@@ -7882,12 +8038,12 @@ function renderHome(){
  return h}
 
 // ---- family ----
-function memberCategoryLabel(m){const c=memberCategory(m);
+function memberCategoryLabel(m){const cat=memberCategory(m);const c=(cat&&cat.id)||"";
  const labels={"adult-male":["প্রাপ্তবয়স্ক পুরুষ","Adult male"],"adult-female":["প্রাপ্তবয়স্ক মহিলা","Adult female"],
   pregnant:["গর্ভবতী","Pregnant"],lactating:["দুগ্ধদানকারী মা","Breastfeeding mother"],
   infant:["শিশু (১ বছরের নিচে)","Infant (under 1)"],child:["শিশু","Child"],
   adolescent:["কিশোর/কিশোরী","Adolescent"],older:["বয়স্ক","Older adult"]};
- let out=t(labels[c][0],labels[c][1]);
+ const pair=labels[c]||[(cat&&cat.bn)||"",((cat&&cat.en)||"")];let out=t(pair[0],pair[1]);
  if(c==="pregnant")out+=" · "+t({t1:"প্রথম ৩ মাস",t2:"মাঝের ৩ মাস",t3:"শেষ ৩ মাস"}[m.pregnancy]||"","trimester "+({t1:1,t2:2,t3:3}[m.pregnancy]||""));
  if(c==="lactating")out+=" · "+t({"0-6":"বাচ্চা ০–৬ মাস","6-12":"বাচ্চা ৬–১২ মাস","12+":"বাচ্চা ১২ মাসের বেশি"}[m.lactationStage||"0-6"],
   {"0-6":"baby 0-6 months","6-12":"baby 6-12 months","12+":"baby over 12 months"}[m.lactationStage||"0-6"]);
@@ -8352,6 +8508,19 @@ function renderStorage(){const needs=todayNeeds(),spiceNeeds=todaySpiceNeeds();
  h+="</div>";return storageShellHtml(summaryHtml,addHtml,needHtml,h)}
 // ---- bazaar ----
 let lastBazaarItems={};
+// Buy cadence: কাঁচাবাজার (শাকসবজি, ফল, দুধ-ডিম) is perishable and is
+// bought weekly, never as one monthly buy. Fish/meat can be bought monthly
+// for the deep freeze (weekly when there is no fridge). Rice/dal/salt/oil/
+// spices and other dry goods are monthly.
+const WEEKLY_CATS=["veg","leafy","fruit","eggdairy"];
+function buyCadence(foodId){const cat=categoryOfFoodId(foodId);
+ if(WEEKLY_CATS.includes(cat))return "weekly";
+ if((cat==="fish"||cat==="meat")&&!S.fridge)return "weekly";
+ return "monthly"}
+function cadenceBadge(foodId){const cat=categoryOfFoodId(foodId);
+ if(buyCadence(foodId)==="weekly")return ' <span class="badge amber">'+icon("calendar",12)+t("সাপ্তাহিক কিনুন","Buy weekly")+"</span>";
+ if(cat==="fish"||cat==="meat")return ' <span class="badge grey">'+icon("storage",12)+t("ডিপ ফ্রিজে রাখুন","Deep-freeze")+"</span>";
+ return ""}
 function bazaarData(mode){
  let items,spices,budgetShare,overBudget=false;
  let covered=0,coveredItems=[],coveredSpices=[];
@@ -8401,10 +8570,35 @@ function bazaarData(mode){
   n.shortageGrams=Math.max(0,(n.needGrams||0)-(n.stockGrams||0)-n.buyGrams);
   n.cost=n.buyGrams*spicePricePerGram(n.spiceId);
  }
+ let weeklyItems=[],weeklyTotal=0,weeklyTotal4=0;
+ if(mode==="monthly"){
+  // Every weekly-cadence item leaves the monthly one-buy, including
+  // extras the user typed here: perishables are bought weekly.
+  const extraWeekly=items.filter(i=>i.extraOnly&&buyCadence(i.food.id)==="weekly");
+  items=items.filter(i=>buyCadence(i.food.id)!=="weekly");
+  coveredItems=coveredItems.filter(i=>buyCadence(i.food.id)!=="weekly");
+  // The weekly buy is the real 7-day list (stock-aware, pack-rounded).
+  // Four-week cost: home stock is consumed once (first week only),
+  // then three full weekly buys. Perishable pack leftovers are not
+  // carried into later weeks, they would spoil.
+  const wk=bazaarData("weekly");
+  // Covered-by-stock perishables stay in the weekly section too:
+  // nothing to buy this week, but weeks 2-4 still need them.
+  weeklyItems=wk.items.filter(i=>buyCadence(i.food.id)==="weekly")
+   .concat(wk.coveredItems.filter(i=>buyCadence(i.food.id)==="weekly").map(i=>Object.assign({},i,{cost:0,buyGrams:0})))
+   .concat(extraWeekly);
+  weeklyTotal=weeklyItems.reduce((x,i)=>x+i.cost,0);
+  weeklyTotal4=weeklyItems.reduce((x,i)=>{
+   if(i.extraOnly)return x+i.cost*4;
+   const first=purchasePlanFor(i.food,i.needGrams||0,i.stockGrams||0,i.edited?i.buyGrams:null);
+   const steady=purchasePlanFor(i.food,i.needGrams||0,0,null);
+   return x+gramsToUnit(i.food,first.buyGrams)*priceOf(i.food)
+    +3*gramsToUnit(i.food,steady.buyGrams)*priceOf(i.food)},0)}
  const total=items.reduce((x,i)=>x+i.cost,0)+spices.reduce((x,i)=>x+i.cost,0);
+ const grandTotal=total+weeklyTotal4;
  const totalNeed=items.reduce((x,i)=>x+(i.needCost||0),0)+spices.reduce((x,i)=>x+(i.needCost||0),0);
- overBudget=budgetSet()&&mode!=="today"&&total>budgetShare;
- return{items,spices,coveredItems,coveredSpices,total,totalNeed,overBudget,budgetShare,covered}}
+ overBudget=budgetSet()&&mode!=="today"&&grandTotal>budgetShare;
+ return{items,spices,coveredItems,coveredSpices,total,weeklyItems,weeklyTotal,weeklyTotal4,grandTotal,totalNeed,overBudget,budgetShare,covered}}
 function bazaarBulkHtml(mode){
  const{items,spices}=bazaarData(mode);
  const keys=[...items.map(i=>mode+":"+i.food.id),...spices.map(n=>mode+":spice:"+n.spiceId)];
@@ -8418,20 +8612,23 @@ function bazaarBulkHtml(mode){
  h+='<div class="bazaar-stock-bar"><button class="btn block" data-act="bazaar-to-stock" data-v="'+mode+'">'+icon("check",20)+
   t("কেনা হয়েছে, ঘরে যোগ করুন","Bought, add home")+(pending?" ("+bnNum(pending)+")":"")+"</button></div>";
  return h}
-function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,total,overBudget,budgetShare,covered}=bazaarData(mode);
+function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,total,weeklyItems,weeklyTotal,weeklyTotal4,grandTotal,overBudget,budgetShare,covered}=bazaarData(mode);
  lastBazaarItems={};
  for(const i of items)lastBazaarItems[mode+":"+i.food.id]={foodId:i.food.id,buyGrams:i.buyGrams};
  for(const n of spices)lastBazaarItems[mode+":spice:"+n.spiceId]={foodId:"spice:"+n.spiceId,buyGrams:n.buyGrams};
  const doneCount=items.filter(i=>S.checked[mode+":"+i.food.id]).length+spices.filter(n=>S.checked[mode+":spice:"+n.spiceId]).length;
  const totalCount=items.length+spices.length;
  let h=""+
- '<div class="row"><div class="grow"><b>'+t("মোট খরচ: ","Total: ")+money(total)+'</b><div class="sub">'+bnNum(doneCount)+"/"+bnNum(totalCount)+" "+t("কেনা হয়েছে","bought")+(mode==="today"&&budgetSet()?" · "+t("বাজেট ","budget ")+money(budgetShare):"")+"</div>"+
+ '<div class="row"><div class="grow"><b>'+(mode==="monthly"?t("সব মিলিয়ে মাসে: ","Whole month: ")+money(grandTotal):t("মোট খরচ: ","Total: ")+money(total))+'</b>'+
+ (mode==="monthly"?'<div class="sub">'+t("মাসিক (শুকনা + ডিপ ফ্রিজ) একবারে: ","Monthly (dry + deep-freeze), one buy: ")+money(total)+" · "+
+  t("প্রতি সপ্তাহের কাঁচাবাজার: ","Weekly fresh bazaar: ")+money(weeklyTotal)+t(", মাসে 4 সপ্তাহে "," , 4 weeks ")+money(weeklyTotal4)+"</div>":"")+
+ '<div class="sub">'+bnNum(doneCount)+"/"+bnNum(totalCount)+" "+t("কেনা হয়েছে","bought")+(mode==="today"&&budgetSet()?" · "+t("বাজেট ","budget ")+money(budgetShare):"")+"</div>"+
  '<div class="bar"><i style="width:'+(totalCount?doneCount/totalCount*100:0)+'%"></i></div></div></div>'+
  '<p class="sub mt">'+icon("chart",16)+" "+t("এই বাজেটের প্ল্যানে পুষ্টি: ক্যালোরি ","Nutrition in this budget plan: kcal ")+"<b>"+bnNum(planNutrition(7).pcts.kcal)+"%</b> · "+t("প্রোটিন ","protein ")+"<b>"+bnNum(planNutrition(7).pcts.protein)+"%</b></p>"+
  (guestsToday()>0?'<p class="sub mt">'+icon("guest",15)+" "+guestNote()+(mode==="today"?t(", আজকের পরিমাণে ধরা হয়েছে",", included in today's quantities"):t(", শুধু আজকের দিনের জন্য ধরা হয়েছে",", counted for today only"))+"</p>":"");
  if(mode!=="today")h+='<p class="sub mt">'+t("বাজেট অংশ ","Budget share ")+money(budgetShare)+"</p>"+
-  (overBudget?'<div class="amber-box mt">'+icon("warn",17)+" "+t("বাজেটের বেশি: (","Over budget: (")+money(total)+" > "+money(budgetShare)+t(")"," )")+"</div>":"")+
-  (!S.fridge&&mode==="monthly"?'<div class="amber-box mt">'+t("ফ্রিজ নেই বলে মাছ-মাংস মাসের জন্য একবারে কিনবেন না, সাপ্তাহিক তালিকা থেকে কাঁচা জিনিস কিনুন।","Without a fridge, do not buy a month of fish/meat at once, use the weekly list for perishables.")+"</div>":"");
+  (overBudget?'<div class="amber-box mt">'+icon("warn",17)+" "+t("বাজেটের বেশি: (","Over budget: (")+money(grandTotal)+" > "+money(budgetShare)+t(")"," )")+"</div>":"")+
+  (!S.fridge&&mode==="monthly"?'<div class="amber-box mt">'+t("ফ্রিজ নেই বলে মাছ-মাংসও সাপ্তাহিক কাঁচাবাজারের তালিকায় রাখা হয়েছে, মাসের জন্য একবারে কিনবেন না।","Without a fridge, fish/meat are in the weekly fresh list too, do not buy a month at once.")+"</div>":"");
  h+='<div class="grid2 mt"><button class="btn secondary small" data-act="bazaar-copy" data-v="'+mode+'">'+icon("copy",16)+t("কপি","Copy")+'</button>'+
  '<a class="btn secondary small" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(bazaarText(mode))+'">'+icon("share",16)+"WhatsApp</a>"+
  "</div>"+bazaarBulkHtml(mode);
@@ -8447,7 +8644,7 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
    h+='<p class="mt" style="--cat:'+cat.color+'"><b>'+icon(cat.icon,17)+" "+esc(langName(cat))+'</b></p><ul class="list">'+
     catItems.map(i=>{const key=mode+":"+i.food.id;const done=!!S.checked[key];
      const qtyVal=Math.round(gramsToUnit(i.food,i.buyGrams)*100)/100;
-     return '<li><div style="flex:1;min-width:0"><label class="check-row" style="margin:0;background:none;border:0;padding:6px 0"><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+'><span style="'+(done?"text-decoration:line-through;opacity:.6":"")+'"><b>'+esc(langName(i.food))+"</b>, "+qtyLabel(i.food,i.buyGrams)+
+     return '<li><div style="flex:1;min-width:0"><label class="check-row" style="margin:0;background:none;border:0;padding:6px 0"><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+'><span style="'+(done?"text-decoration:line-through;opacity:.6":"")+'"><b>'+esc(langName(i.food))+"</b>"+(mode!=="today"?cadenceBadge(i.food.id):"")+", "+qtyLabel(i.food,i.buyGrams)+
      '<div class="sub">'+money(i.cost)+" · "+t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+" · "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" · "+t("বাকি থাকবে ","leftover ")+qtyLabel(i.food,i.leftoverGrams||0)+(i.extraGrams?" · "+t("নিজে যোগ ","added by you ")+qtyLabel(i.food,i.extraGrams):"")+(ownPrice(i.food.id)?" · "+t("আপনার দাম","your price"):"")+
      (ownPrice(i.food.id)&&(priceOf(i.food)>i.food.refPrice*3||priceOf(i.food)<i.food.refPrice/3)?' <span class="badge amber">'+icon("warn",12)+t("দাম দেখুন","Check price")+"</span>":"")+
      (i.shortageGrams>1?' <span class="badge amber">'+icon("warn",12)+t("প্রয়োজনের চেয়ে কম","Less than needed")+"</span>":"")+"</div></span></label>"+
@@ -8465,6 +8662,13 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
      '<button class="btn secondary small" data-act="bazaar-edit-spice" data-v="'+mode+"|"+n.spiceId+'">'+icon("edit",16)+t("বদলান","Change")+"</button>"+
      '<button class="btn secondary small" data-act="bazaar-remove" data-v="'+mode+"|spice:"+n.spiceId+'">'+icon("trash",16)+t("বাদ দিন","Remove")+"</button>"+
      "</div></div></li>"}).join(""):"")+"</ul>"}}
+ if(mode==="monthly"&&weeklyItems.length){
+  h+='<h3 class="mt">'+icon("fresh",20)+" "+t("প্রতি সপ্তাহের কাঁচাবাজার","Weekly fresh bazaar")+
+   ' <span class="badge amber">'+t("সাপ্তাহিক কিনুন","Buy weekly")+'</span> <span class="badge grey">'+money(weeklyTotal)+t(" / সপ্তাহ, মাসে "," / week, month ")+money(weeklyTotal4)+"</span></h3>"+
+   '<p class="sub">'+t("শাকসবজি, ফল আর দুধ-ডিম মাসের জন্য একবারে কেনা যায় না, নষ্ট হয়ে যাবে। প্রতি সপ্তাহে এই পরিমাণ কিনুন, মাসে 4 বার।","Greens, vegetables, fruit and milk-egg cannot be bought for a whole month, they would spoil. Buy this amount every week, 4 times a month.")+'</p><ul class="list">'+
+   weeklyItems.map(i=>'<li><div class="grow"><b>'+esc(langName(i.food))+"</b>"+cadenceBadge(i.food.id)+(i.buyGrams>1?", "+qtyLabel(i.food,i.buyGrams):", "+t("ঘরে আছে, এই সপ্তাহে কিনতে হবে না","in stock, no buy this week"))+
+    '<div class="sub">'+money(i.cost)+" · "+t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+"</div></div></li>").join("")+"</ul>"+
+   '<button class="btn secondary block" data-act="bazaar-mode" data-v="weekly">'+icon("calendar",18)+t("সাপ্তাহিক তালিকা খুলুন","Open the weekly list")+"</button>"}
  if(coveredItems.length||coveredSpices.length)
   h+='<details class="coll mt"><summary>'+icon("check",19)+t("ঘরে যথেষ্ট আছে, কিনতে হবে না","Enough at home, no need to buy")+
    ' <span class="cnt">'+bnNum(coveredItems.length+coveredSpices.length)+'</span><span class="chev">'+icon("chevron",20)+'</span></summary><ul class="list">'+
@@ -8485,7 +8689,7 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
   ?'<div class="skip-row"><button class="btn ghost" data-act="bazaar-restore" data-v="'+mode+'">'+icon("shuffle",18)+t("আগের তালিকা ফেরান","Restore original list")+"</button></div>":"")+
  "</div>";
  return h}
-function bazaarText(mode){const{items,spices,total}=bazaarData(mode);
+function bazaarText(mode){const{items,spices,total,weeklyItems,weeklyTotal,weeklyTotal4,grandTotal}=bazaarData(mode);
  const title=mode==="today"?t("আজকের বাজার তালিকা","Today's bazaar list"):mode==="weekly"?t("সাপ্তাহিক বাজার তালিকা","Weekly bazaar list"):t("মাসের বাজার তালিকা","Monthly bazaar list");
  const lines=[title+", Daily Meal"];
  if(guestsToday()>0)lines.push(guestNote()+(mode==="today"?t(", আজকের পরিমাণে ধরা হয়েছে",", included in today's quantities"):t(", শুধু আজকের দিনের জন্য ধরা হয়েছে",", counted for today only")));
@@ -8495,11 +8699,17 @@ function bazaarText(mode){const{items,spices,total}=bazaarData(mode);
   lines.push("",langName(seg)+":");
   for(const i of segItems)lines.push("- "+langName(i.food)+", "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" ("+money(i.cost)+") · "+t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+" · "+t("বাকি ","leftover ")+qtyLabel(i.food,i.leftoverGrams||0));
   for(const n of segSpices)lines.push("- "+langName(spiceById(n.spiceId))+", "+t("কিনুন ","buy ")+bnNum(Math.round(n.buyGrams))+"g ("+money(n.cost)+") · "+t("লাগবে ","need ")+bnNum(Math.round(n.needGrams))+"g · "+t("ঘরে ","stock ")+bnNum(Math.round(n.stockGrams||0))+"g · "+t("বাকি ","leftover ")+bnNum(Math.round(n.leftoverGrams||0))+"g")}
- lines.push("",t("মোট আনুমানিক: ","Estimated total: ")+money(total));
+ if(mode==="monthly"&&weeklyItems.length){
+  lines.push("",t("প্রতি সপ্তাহের কাঁচাবাজার (সাপ্তাহিক কিনুন):","Weekly fresh bazaar (buy weekly):"));
+  for(const i of weeklyItems)lines.push("- "+langName(i.food)+(i.buyGrams>1?", "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" ("+money(i.cost)+")":", "+t("ঘরে আছে, এই সপ্তাহে কিনতে হবে না","in stock, no buy this week")));
+  lines.push(t("সাপ্তাহিক: ","Weekly: ")+money(weeklyTotal)+t(", মাসে 4 সপ্তাহে "," , 4 weeks ")+money(weeklyTotal4));
+  lines.push(t("মাসিক (শুকনা + ডিপ ফ্রিজ): ","Monthly (dry + deep-freeze): ")+money(total));
+  lines.push(t("সব মিলিয়ে মাসে আনুমানিক: ","Whole month, estimated: ")+money(grandTotal))}
+ else lines.push("",t("মোট আনুমানিক: ","Estimated total: ")+money(total));
  return lines.join("\n")}
 function renderBazaar(section){const schedule=S.shopping==="daily"?t("প্রতিদিন কাঁচা বাজার, মাসে একবার শুকনা বাজার ও মশলা।","Fresh bazaar daily; dry goods and spices once a month.")
  :S.shopping==="weekly"?t("সপ্তাহে একবার কাঁচা বাজার"+(S.fridge?" (ফ্রিজে রাখুন)":" (ফ্রিজ নেই বলে মাছ-মাংস 2 দিনের বেশি নয়)")+", মাসে একবার শুকনা বাজার।","Fresh bazaar weekly"+(S.fridge?" (keep in fridge)":" (no fridge: fish/meat for at most 2 days)")+", dry goods monthly.")
- :t("মাসে একবার বড় বাজার"+(S.fridge?", ফ্রিজ থাকায় মাছ-মাংস জমিয়ে রাখা যাবে, খরচও কম পড়বে।":", ফ্রিজ না থাকায় কাঁচা জিনিস সাপ্তাহিক কিনতে হবে।"),"One big monthly shop"+(S.fridge?", fridge lets you freeze fish/meat and spend less.":", without a fridge, buy perishables weekly."));
+ :t("মাসে একবার শুকনা বাজার"+(S.fridge?" আর ডিপ ফ্রিজের মাছ-মাংস":"")+", কাঁচাবাজার প্রতি সপ্তাহে।","Dry goods once a month"+(S.fridge?" plus deep-freeze fish/meat":"")+", fresh bazaar every week.");
  let listHtml='<div id="bz-list" class="anchor card"><h2>'+icon("basket",24)+t("বাজার তালিকা","Bazaar list")+"</h2>"+
   '<div class="seg" role="group" aria-label="'+t("তালিকার ধরন","List type")+'">'+
   [["today",t("আজ","Today")],["weekly",t("সাপ্তাহিক","Weekly")],["monthly",t("মাসিক","Monthly")]].map(([v,l])=>'<button class="'+(bazaarMode===v?"on":"")+'" data-act="bazaar-mode" data-v="'+v+'">'+icon(v==="today"?"sun":"calendar",18)+l+"</button>").join("")+"</div>"+
@@ -8528,17 +8738,25 @@ function renderBazaar(section){const schedule=S.shopping==="daily"?t("প্র�
      t("বাজার করে এসে কত টাকা খরচ হলো উপরে লিখুন, তাহলে মাসিক বাজেটের কত বাকি আছে সবসময় দেখা যাবে। বাইরে খেলেও হোমের বাইরে খেয়েছি থেকে লিখলে এখানেই যোগ হবে।",
        "After shopping, enter what you spent above, then you always see how much of the monthly budget is left. Outside food logged from Home also appears here."),
      "jump",t("খরচ লিখুন","Record spending"),"bz-spend"))+"</div>";
- let planHtml='<div id="bz-plan" class="anchor card"><h2>'+icon("calendar",24)+t("কেনার পরিকল্পনা","Shopping schedule")+"</h2><p class=\"mt\">"+esc(schedule)+"</p>"+
+ let planHtml='<div id="bz-plan" class="anchor card"><h2>'+icon("gear",24)+t("বাজারের settings","Bazaar settings")+"</h2><p class=\"mt\">"+esc(schedule)+"</p>"+
+  '<div class="settings-top">'+
+  [["fresh",t("কাঁচাবাজার: শাকসবজি, ফল, দুধ-ডিম","Fresh: greens, vegetables, fruit, milk-egg"),t("সাপ্তাহিক কিনুন, মাসের জন্য একবারে নয়","Buy weekly, never a month at once")],
+   ["storage",t("মাছ-মাংস","Fish & meat"),S.fridge?t("ডিপ ফ্রিজে রেখে মাসিক কেনা যায়","Monthly buy for the deep freeze"):t("ফ্রিজ নেই, সাপ্তাহিক কিনুন","No fridge, buy weekly")],
+   ["sack",t("শুকনা বাজার ও মশলা: চাল, ডাল, লবণ, তেল","Dry goods & spices: rice, dal, salt, oil"),t("মাসে একবার কিনুন","Buy once a month")]]
+  .map(([ic,label,sub])=>'<button type="button" data-act="shopping-sec" data-v="list"><span class="ic">'+icon(ic,20)+'</span><span class="grow"><b>'+esc(label)+"</b><small>"+esc(sub)+"</small></span>"+icon("chevron",18)+"</button>").join("")+"</div>"+
   '<label>'+t("বাজার কীভাবে করেন?","How do you shop?")+'</label><div class="seg">'+[["daily",t("প্রতিদিন","Daily")],["weekly",t("সাপ্তাহিক","Weekly")],["monthly",t("মাসিক","Monthly")]].map(([v,l])=>'<button class="'+(S.shopping===v?"on":"")+'" data-act="set-shopping" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
   '<label>'+t("বাসায় ফ্রিজ আছে?","Do you have a fridge?")+'</label><div class="seg seg2">'+[[true,t("হ্যাঁ","Yes")],[false,t("না","No")]].map(([v,l])=>'<button class="'+(S.fridge===v?"on":"")+'" data-act="set-fridge" data-v="'+v+'">'+l+"</button>").join("")+"</div></div>";
- let pricesHtml='<div id="bz-stores" class="anchor card"><h2>'+icon("market",24)+t("দাম সম্পর্কে","About prices")+"</h2>"+
-  priceInfoHtml()+
-  stalePriceHtml()+
-  '<p class="sub mt">'+t("এগুলো গড় বাজার দাম, আপনার এলাকায় কম-বেশি হতে পারে। নিজের দাম সেটিংস → দাম-এ বসালে সেটাই চলবে। আজকের সরকারি বাজার দর: ","These are average market prices; your area may differ. A price you enter in Settings, Prices stays. Today's official rates: ")+
-  '<a href="https://tcb.gov.bd" target="_blank" rel="noopener noreferrer">TCB (tcb.gov.bd)</a></p>'+
-  '<details class="coll"><summary>'+icon("budget",20)+t("রেফারেন্স দামের তালিকা","Reference price list")+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
-  FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id);if(!foods.length)return "";
-   return '<h3 class="mt" style="--cat:'+cat.color+'">'+icon(cat.icon,18)+" "+esc(langName(cat))+'</h3><table>'+foods.map(f=>'<tr><td>'+esc(langName(f))+(foodInSeason(f)?"":' <span class="badge amber">'+t("সিজন না","off-season")+"</span>")+'</td><td class="num">'+money(priceOf(f))+"/"+unitLabel(f)+"</td></tr>").join("")+"</table>"}).join("")+"</details></div>";
+ const priceQl=priceQ.trim().toLowerCase();
+ const priceMatch=f=>!priceQl||f.bn.toLowerCase().includes(priceQl)||f.en.toLowerCase().includes(priceQl)||f.id.includes(priceQl);
+ let pricesHtml='<div id="bz-stores" class="anchor card"><h2>'+icon("market",24)+t("আজকের দাম জানুন","Today's prices")+"</h2>"+
+  '<div class="mt"><input type="search" data-price-q value="'+escAttr(priceQ)+'" autocomplete="off" placeholder="'+t("খাবারের নাম লিখে দাম খুঁজুন","Search a food to see its price")+'" aria-label="'+t("দাম খুঁজুন","Search prices")+'"></div>'+
+  FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id&&priceMatch(f));if(!foods.length)return "";
+   return '<h3 class="mt" style="--cat:'+cat.color+'">'+icon(cat.icon,18)+" "+esc(langName(cat))+'</h3><table>'+foods.map(f=>'<tr><td>'+esc(langName(f))+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+(foodInSeason(f)?"":' <span class="badge amber">'+t("সিজন না","off-season")+"</span>")+'</td><td class="num">'+money(priceOf(f))+"/"+unitLabel(f)+"</td></tr>").join("")+"</table>"}).join("")+
+  (FOODS.some(priceMatch)?"":'<p class="sub mt">'+t("এই নামে কিছু মেলেনি।","Nothing matches that name.")+"</p>")+
+  '<p class="sub mt" style="font-size:12.5px">'+t("দাম সম্পর্কে: ","About prices: ")+"</p>"+
+  priceInfoHtml()+stalePriceHtml()+
+  '<p class="sub" style="font-size:12.5px">'+t("এগুলো গড় বাজার দাম, আপনার এলাকায় কম-বেশি হতে পারে। নিজের দাম সেটিংস → দাম-এ বসালে সেটাই চলবে। আজকের সরকারি বাজার দর: ","These are average market prices; your area may differ. A price you enter in Settings, Prices stays. Today's official rates: ")+
+  '<a href="https://tcb.gov.bd" target="_blank" rel="noopener noreferrer">TCB (tcb.gov.bd)</a></p></div>';
  return section==="spend"?spendHtml:section==="plan"?planHtml:section==="prices"?pricesHtml:listHtml}
 
 // ---- tips: general library + per-member individual advice ----
@@ -8816,7 +9034,7 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
   '<p class="sub" id="storage-status">'+t("ডেটা শুধু এই ডিভাইসেই সংরক্ষিত থাকে।","Data is stored only on this device.")+"</p>"+
   '<p class="sub mt">'+(S.lastBackup?t("শেষ ব্যাকআপ: ","Last backup: ")+esc(S.lastBackup):t("এখনো কোনো ব্যাকআপ নেওয়া হয়নি।","No backup taken yet."))+"</p>"+
   '<h3 class="mt">'+icon("download",19)+" "+t("ব্যাকআপ","Backup")+"</h3>"+
-  '<div class="grid2 mt"><button class="btn secondary" data-act="backup-export">'+icon("download",18)+t("তথ্য সুরক্ষিত কপি নামান","Download safe copy")+'</button>'+
+  '<div class="settings-actions"><button class="btn secondary" data-act="backup-export">'+icon("download",18)+t("তথ্য সুরক্ষিত কপি নামান","Download safe copy")+'</button>'+
   '<button class="btn secondary" data-act="backup-share">'+icon("share",18)+t("শেয়ার করুন (WhatsApp-এ নিজেকে পাঠান)","Share (send to yourself on WhatsApp)")+'</button>'+
   '<label class="btn secondary" style="margin:0;cursor:pointer">'+icon("upload",18)+t("ব্যাকআপ ফিরিয়ে আনুন","Restore backup")+'<input type="file" accept="application/json,.json" data-backup-import style="display:none"></label></div>'+
   '<h3 class="mt">'+icon("lock",19)+" "+t("গোপনীয়তা ও শর্ত","Privacy & terms")+'</h3><p class="privacy-note">'+
@@ -8827,7 +9045,7 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
  if(settingsSection==="info")body='<h3>'+icon("warn",20)+t("তথ্য ও সতর্কতা","Info & warnings")+"</h3>"+disclaimerFullHtml()+
   '';
  if(settingsSection==="more")body='<h3>'+icon("gear",20)+t("আরও সেটিংস","More settings")+"</h3>"+
-  '<div class="settings-top">'+secs.map(([id,ic,label])=>'<button type="button" data-act="settings-sec" data-v="'+id+'"><span class="ic">'+icon(ic,26)+'</span><span class="grow"><b>'+label+"</b></span>"+icon("chevron",20)+"</button>").join("")+"</div>";
+  '<div class="settings-top">'+secs.map(([id,ic,label])=>'<button type="button" data-act="settings-sec" data-v="'+id+'"><span class="ic">'+icon(ic,20)+'</span><span class="grow"><b>'+label+"</b></span>"+icon("chevron",20)+"</button>").join("")+"</div>";
  if(settingsSection==="help")body=helpHtml();
 
  setTimeout(updateStorageStatus,0);
@@ -8838,7 +9056,7 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
  const inMore=!["app","budget","members"].includes(settingsSection);
  return '<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+icon("gear",22)+" "+t("সেটিংস","Settings")+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+
  '<div class="settings-top" role="navigation" aria-label="'+t("সেটিংস","Settings")+'">'+
- top4.map(([id,ic,label,sub])=>'<button type="button" class="'+((settingsSection===id||(id==="more"&&inMore))?"on":"")+'" data-act="settings-sec" data-v="'+id+'"><span class="ic">'+icon(ic,28)+'</span><span class="grow"><b>'+label+"</b><small>"+sub+"</small></span>"+icon("chevron",20)+"</button>").join("")+
+ top4.map(([id,ic,label,sub])=>'<button type="button" class="'+((settingsSection===id||(id==="more"&&inMore))?"on":"")+'" data-act="settings-sec" data-v="'+id+'"><span class="ic">'+icon(ic,20)+'</span><span class="grow"><b>'+label+"</b><small>"+sub+"</small></span>"+icon("chevron",20)+"</button>").join("")+
  "</div>"+
  (settingsSection==="members"?'<div class="card"><h2>'+icon(isSolo()?"user":"family",24)+t("কার জন্য?","Who are you using this for?")+"</h2>"+
   modeCardsHtml()+"</div>":"")+
@@ -8984,16 +9202,16 @@ function render(){document.documentElement.lang=S.lang==="bn"?"bn":"en";S.simple
   lastRenderedSettingsSection=settingsSection;lastRenderedLang=S.lang;lastRenderedOnboarded=S.onboarded;
   document.querySelectorAll("table").forEach(tb=>{if(tb.parentElement&&!tb.parentElement.classList.contains("table-wrap")){
    const w=document.createElement("div");w.className="table-wrap";tb.parentNode.insertBefore(w,tb);w.appendChild(tb)}});
-  document.querySelectorAll(".card h2,.card h3,.sheet-head h2,.nutri-head h2,.home-options-head,.seg-head").forEach(el=>{
-   el.style.fontSize="";let size=parseFloat(getComputedStyle(el).fontSize)||16;
-   while(el.scrollWidth>el.clientWidth+1&&size>12){size-=0.5;el.style.fontSize=size+"px"}});
   animatePendingSwitch();renderToast();initRecipeTabs()};
  if(!S.onboarded){app.innerHTML=easyWords(renderOnboarding());
   if(!langChanged&&(prevOnboarded!==false||prevObStep!==obStep)){
    const w=app.querySelector(".wrap.enter");if(w)w.classList.add("page-in")}
   finishRender();return}
- const page=tab==="meals"?renderMealsPage():tab==="shopping"?renderShoppingPage():tab==="profile"?renderProfilePage():renderHome();
+ let page="";
+ try{page=tab==="meals"?renderMealsPage():tab==="shopping"?renderShoppingPage():tab==="profile"?renderProfilePage():renderHome()}
+ catch(err){if(window.console)console.error("Daily Meal page failed:",tab,err);tab="home";page=renderHome()}
  let overlayHtml="";
+ try{
  if(overlay==="menu")overlayHtml=renderMenu();
  else if(overlay==="settings")overlayHtml=renderSettings();
   else if(overlay==="plan")overlayHtml=renderPlan();
@@ -9008,6 +9226,7 @@ function render(){document.documentElement.lang=S.lang==="bn"?"bn":"en";S.simple
  else if(overlay==="dashboard"&&dashboardId){const m=S.members.find(x=>x.id===dashboardId);if(m)overlayHtml=renderDashboard(m)}
  else if(overlay==="member-edit"&&memberDraft)overlayHtml='<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+(isSolo()?t("আমার প্রোফাইল বদলান","Edit my profile"):t("সদস্য বদলান","Edit member"))+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+
   '<div class="card">'+memberFormFields(memberDraft)+'<div class="form-actions"><button class="btn primary-big" data-act="member-save">'+icon("check",22)+t("সংরক্ষণ","Save")+"</button>"+'<div class="skip-row"><button class="btn ghost" data-act="member-cancel">'+t("বাতিল","Cancel")+'</button></div></div></div>';
+ }catch(err){if(window.console)console.error("Daily Meal sheet failed:",overlay,err);overlay=null;overlayHtml=""}
  const pageAnim=!langChanged&&(prevTab===null||prevTab!==tab||prevOnboarded!==S.onboarded);
  const sheetAnim=!!overlay&&!prevOverlay;
  const sheetFade=!!overlay&&!!prevOverlay&&prevOverlay!==overlay;
@@ -9146,19 +9365,9 @@ const actions={
    else if(act==="bazaar"){tab="shopping";shoppingSection="list";bazaarMode=["today","weekly","monthly"].includes(val)?val:"today";overlay=null;render();scrollTopInstant()}
    else if(act==="storage"){tab="shopping";shoppingSection="storage";storageSubsection=["add","need","home"].includes(val)?val:"home";overlay=null;render();scrollTopInstant()}
    else{actions.goto(val||"home")}},
-  "close-overlay":()=>{if(overlayClosing)return;flushPendingEdits();
-  if(overlay&&navDepth>0){navDepth--;const closingOverlay=overlay;
-   try{history.back();
-    setTimeout(()=>{if(overlay===closingOverlay&&!overlayClosing){
-     overlay=null;memberDraft=null;memberEditId=null;dislikeQ="";dislikeShowAll=false;
-     confirmReset=false;mealFlow=null;render()}},380);
-    return}catch(e){}}
-  const ov=$("#overlay");
-  const finish=()=>{overlay=null;memberDraft=null;memberEditId=null;dislikeQ="";dislikeShowAll=false;confirmReset=false;mealFlow=null;overlayClosing=false;render()};
-  if(!ov||reducedMotion()){finish();return}
-  overlayClosing=true;ov.classList.add("overlay-out");
-  const sheet=ov.querySelector(".sheet");if(sheet)sheet.classList.add("sheet-out");
-  setTimeout(finish,220)},
+  "close-overlay":()=>{flushPendingEdits();
+  overlay=null;memberDraft=null;memberEditId=null;dislikeQ="";dislikeShowAll=false;
+  confirmReset=false;mealFlow=null;overlayClosing=false;render()},
  "settings":v=>{settingsSection=v||"app";overlay="settings";render()},
  "settings-budget":()=>{settingsSection="budget";overlay="settings";render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
  "open-help":()=>{settingsSection="help";overlay="settings";render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
@@ -9240,8 +9449,8 @@ const actions={
    if(!navigator.geolocation){toast(t("এই ফোনে লোকেশন পাওয়া যাচ্ছে না, জেলার লোকেশনই ব্যবহার হবে","Location is not available on this phone, district location will be used"),true);return}
    toast(t("লোকেশন খোঁজা হচ্ছে...","Finding your location..."));
    navigator.geolocation.getCurrentPosition(pos=>{
-     S.fasting.lat=Math.round(pos.coords.latitude*10000)/10000;
-     S.fasting.lng=Math.round(pos.coords.longitude*10000)/10000;
+     S.fasting.lat=Math.round(pos.coords.latitude*100)/100;
+     S.fasting.lng=Math.round(pos.coords.longitude*100)/100;
      S.fasting.locLabel=t("আমার লোকেশন","My location");
      save();render();syncRamadan(true)},
     ()=>{toast(t("লোকেশনের অনুমতি পাওয়া যায়নি, জেলার লোকেশন অনুযায়ী সময় বসবে","Location permission was not given, times will follow your district"),true);render()},
@@ -9325,17 +9534,17 @@ const actions={
  "member-delete-cancel":()=>{confirmDeleteMember=null;render()},
  "member-delete-yes":v=>{S.members=S.members.filter(x=>x.id!==v);confirmDeleteMember=null;save();render();toast(t("সদস্য মুছে গেছে","Member deleted"))},
  "dashboard":v=>{dashboardId=v;overlay="dashboard";render()},
- "m-gender":v=>{memberDraft.gender=v;sanitizeMember(memberDraft);render()},
+ "m-gender":v=>{if(!memberDraft)return;memberDraft.gender=v;sanitizeMember(memberDraft);render()},
  "m-height-unit":v=>{if(!memberDraft)return;memberDraft.heightUnit=v==="cm"?"cm":"ft";render()},
- "m-activity":v=>{memberDraft.activity=v;render()},
- "m-goal":v=>{memberDraft.goal=v;render()},
- "m-pregnancy":v=>{memberDraft.pregnancy=v;sanitizeMember(memberDraft);render()},
+ "m-activity":v=>{if(!memberDraft)return;memberDraft.activity=v;render()},
+ "m-goal":v=>{if(!memberDraft)return;memberDraft.goal=v;render()},
+ "m-pregnancy":v=>{if(!memberDraft)return;memberDraft.pregnancy=v;sanitizeMember(memberDraft);render()},
  "m-lactation":v=>{if(memberDraft){memberDraft.lactationStage=v;render()}},
  "m-condition":v=>{if(!memberDraft)return;if(!Array.isArray(memberDraft.conditions))memberDraft.conditions=[];
   memberDraft.conditions=memberDraft.conditions.includes(v)?memberDraft.conditions.filter(x=>x!==v):[...memberDraft.conditions,v];render()},
- "m-allergy":v=>{memberDraft.allergies=memberDraft.allergies.includes(v)?memberDraft.allergies.filter(x=>x!==v):[...memberDraft.allergies,v];render()},
+ "m-allergy":v=>{if(!memberDraft)return;if(!Array.isArray(memberDraft.allergies))memberDraft.allergies=[];memberDraft.allergies=memberDraft.allergies.includes(v)?memberDraft.allergies.filter(x=>x!==v):[...memberDraft.allergies,v];render()},
  "m-dislike":v=>{if(!memberDraft)return;if(!Array.isArray(memberDraft.dislikes))memberDraft.dislikes=[];memberDraft.dislikes=memberDraft.dislikes.includes(v)?memberDraft.dislikes.filter(x=>x!==v):[...memberDraft.dislikes,v];render()},
- "m-photo-remove":()=>{memberDraft.photo="";render()},
+ "m-photo-remove":()=>{if(!memberDraft)return;memberDraft.photo="";render()},
  // home
  "guest":v=>{const cur=guestsToday();const next=Math.max(0,Math.min(50,cur+(+v)));S.guests=next;S.guestDate=todayStr();if(next!==cur)pendingGuestPop=true;save();render()},
  "open-recipe":v=>{openRecipeId=v;overlay="recipe";S.recent=[v,...S.recent.filter(x=>x!==v)].slice(0,12);save();render();
@@ -9461,7 +9670,7 @@ const actions={
    const qEl=document.getElementById("outside-q"),qtyEl=document.getElementById("outside-qty"),
      costEl=document.getElementById("outside-cost"),kcalEl=document.getElementById("outside-kcal"),
      memberEl=document.getElementById("outside-member");
-   if(qEl)outsideQ=qEl.value;
+   if(qEl)outsideQ=qEl.value||"";
    if(qtyEl)outsideQty=parseFloat(qtyEl.value)||0;
    if(costEl)outsideCost=costEl.value;
    if(kcalEl&&kcalEl.value!=="")outsideKcal=parseFloat(kcalEl.value)||0;
@@ -9722,13 +9931,15 @@ document.addEventListener("visibilitychange",function(){
  if(el&&el.tagName==="INPUT"&&typeof el.value==="string"&&/[০-৯]/.test(el.value)){
   const pos=el.selectionStart;el.value=normalizeDigits(el.value);
   try{if(pos!=null)el.setSelectionRange(pos,pos)}catch(err){}}},true));
-document.addEventListener("click",e=>{if(e.target.id==="overlay"&&overlay&&!overlayClosing){actions["close-overlay"]();return}
- const btn=e.target.closest("[data-act]");if(!btn||overlayClosing)return;
+document.addEventListener("click",e=>{overlayClosing=false;
+ if(e.target.id==="overlay"&&overlay){actions["close-overlay"]();return}
+ const btn=e.target.closest("[data-act]");if(!btn)return;
  const fn=actions[btn.dataset.act];if(!fn)return;
  try{fn(btn.dataset.v,btn,e)}catch(err){
-  // Never let one broken tap freeze every button: reset the sheet state
-  // and repaint once from a clean state so the app stays usable.
-  overlayClosing=false;overlay=null;memberDraft=null;memberEditId=null;mealFlow=null;
+  // Never let one broken tap freeze every button: drop the sheet, go back
+  // to a page that renders, and repaint once so the app stays usable.
+  if(window.console)console.error("Daily Meal action failed:",btn.dataset.act,err);
+  overlayClosing=false;overlay=null;memberDraft=null;memberEditId=null;mealFlow=null;tab="home";
   try{render()}catch(e2){}
   toast(t("কিছু একটা আটকে গিয়েছিল, আবার চেষ্টা করুন","Something got stuck, please try again"))}});
 const debounceTimers={};
@@ -9767,6 +9978,8 @@ document.addEventListener("input",e=>{const el=e.target;
    debounce("recipe-q",()=>{const list=$("#recipe-list");if(list)list.innerHTML=easyWords(recipeListHtml())});return}
  if(el.matches("[data-dislike-q]")){dislikeQ=el.value;const pos=el.selectionStart;const listEl=el.closest(".dislike-box")&&el.closest(".dislike-box").querySelector(".dislike-list");const st=listEl?listEl.scrollTop:0;debounce("dislike",()=>{render();
    const input=document.querySelector("[data-dislike-q]");if(input){input.focus({preventScroll:true});try{input.setSelectionRange(pos,pos)}catch(e){}const nl=input.closest(".dislike-box")&&input.closest(".dislike-box").querySelector(".dislike-list");if(nl)nl.scrollTop=st}});return}
+ if(el.matches("[data-price-q]")){priceQ=el.value;const pos=el.selectionStart;debounce("price-q",()=>{render();
+   const input=document.querySelector("[data-price-q]");if(input){input.focus({preventScroll:true});try{input.setSelectionRange(pos,pos)}catch(e){}}});return}
  if(el.matches("[data-storage-q]")){storageQ=el.value;const pos=el.selectionStart;debounce("storage",()=>{render();
    const input=document.querySelector("[data-storage-q]");if(input){input.focus({preventScroll:true});try{input.setSelectionRange(pos,pos)}catch(e){}}});return}
  if(el.matches("[data-storage-list-q]")){storageListQ=el.value;const pos=el.selectionStart;debounce("storage-list",()=>{render();
@@ -9883,9 +10096,9 @@ window.addEventListener("scroll",()=>{if(scrollTicking)return;scrollTicking=true
 // Browser Back closes the open sheet first, then returns home.
 let navDepth=0;
 try{history.replaceState({dm:0},"")}catch(e){}
-document.addEventListener("click",e=>{const btn=e.target.closest("[data-act]");if(!btn)return;
+document.addEventListener("click",e=>{const btn=e.target.closest("[data-act]");if(!btn||overlay)return;
  const act=btn.dataset.act;
- if(["open-menu","open-plan","open-notifications","settings","open-recipe","dashboard","member-edit","home-page","goto","goto-bazaar","goto-recipes","goto-family","goto-tips","meal-yes","meal-no","meal-ask-open","meal-edit","home-more","meal-all-open","cook-start","meal-other-open"].includes(act)){
+ if(["open-menu","open-plan","open-notifications","settings","open-recipe","dashboard","member-edit","home-page","home-more","meal-all-open","cook-start","meal-other-open","meal-ask-open","meal-edit","settings-budget","open-help","open-notif-settings"].includes(act)){
   navDepth++;try{history.pushState({dm:navDepth},"")}catch(err){}}},true);
 window.addEventListener("popstate",()=>{if(navDepth>0)navDepth--;
  if(overlay){overlay=null;memberDraft=null;memberEditId=null;dislikeQ="";dislikeShowAll=false;confirmReset=false;mealFlow=null;cookState=null;render()}
