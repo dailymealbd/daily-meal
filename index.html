@@ -1291,6 +1291,14 @@ p:empty,.sub:empty{display:none!important}
 .subnav button{font-size:13.5px;line-height:1.25;text-align:center}
 .subnav button svg{flex:none}
 @media(max-width:380px){.subnav button{font-size:12.5px;padding:8px 2px;gap:4px}}
+/* Recipe detail: sticky one-line section tabs inside the sheet head */
+.recipe-head{flex-direction:column;align-items:stretch;gap:8px}
+.recipe-head-row{display:flex;align-items:center;gap:8px;min-width:0}
+.recipe-head-row h2{flex:1;min-width:0}
+.recipe-tabs{display:grid;grid-template-columns:.72fr 1fr 1fr 1.38fr;gap:6px}
+.recipe-tabs button{min-width:0;min-height:40px;padding:8px 2px;border-radius:12px;border:1px solid var(--border);background:var(--grad-soft);color:var(--text);font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recipe-tabs button.on{background:var(--grad);color:var(--on-grad);border-color:transparent}
+@media(max-width:380px){.recipe-tabs{gap:4px}.recipe-tabs button{font-size:11.5px;padding:8px 1px}}
 /* Plan day head: date + weekday one line, totals one short line under */
 .plan-day-head{flex-wrap:wrap}
 .plan-day-head .grow b{white-space:nowrap;font-size:15.5px}
@@ -1424,6 +1432,14 @@ td.num,.nutri-table td.num{white-space:normal;overflow-wrap:anywhere}
 .meal-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .meal-row-actions .nutri-btn,.meal-act-btn{width:100%;min-height:44px;justify-content:center;
  padding:6px 8px;font-size:13.5px;font-weight:800;border-radius:12px}
+/* Meal/plan card: পুষ্টি তথ্য | রেসিপি দেখুন | খাবার বদলান, three equal
+   small buttons in one line, 44px touch, text never wraps */
+.meal-row-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.meal-row-actions .nutri-btn,.meal-row-actions .meal-act-btn{min-width:0;min-height:44px;
+ padding:6px 2px;font-size:12px;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meal-row-actions svg{width:13px;height:13px;flex:none}
+@media(max-width:380px){.meal-row-actions{gap:4px}
+ .meal-row-actions .nutri-btn,.meal-row-actions .meal-act-btn{font-size:11.5px;padding:6px 1px}}
 .plan-day-head{flex-wrap:wrap}
 /* Recipe detail: long text stacked full-width, never side by side */
 .recipe-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -4088,6 +4104,7 @@ let storageOpenCats=new Set();
 let bulkSel={},lastPantryBulkMsg="",lastBazaarBulkMsg=null,pendingBazaarStock=null;
 let cravingMood="",cravingResult=null,outsideSel="",outsideKcal=0,outsideQ="",outsideQty=1,outsideCost="",outsideMemberId="",outsideEditId=null,outsideDeduct=null;
 let memberDraft=null,memberEditId=null,dashboardId=null,openRecipeId=null,confirmReset=false,confirmDeleteMember=null;
+let recipeTab="ingredients",recipeTabFor=null;
 let dislikeQ="",dislikeShowAll=false,prefFavQ="",prefFavShowAll=false,storageShowAll=false,recipeLimit=15,pendingSwitch=null;
 let mealFlow=null,tipsQ="",tipCat="all",tipMemberId=null;
 // smoothness state: entrance animation only on real page/sheet changes
@@ -5413,7 +5430,7 @@ function buildReminders(){const now=new Date();const st=homeMealState(now);const
   (np.expiry||!r.id.startsWith("expiry-")))}
 function renderNotifications(){const list=buildReminders();const nm=nextMealInfo(new Date());
  let h='<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+icon("bell",22)+" "+t("Notification","Notifications")+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>";
- h+='<div class="card">'+phoneNotifInnerHtml(true)+"</div>";
+ h+='<div class="card">'+phoneNotifInnerHtml()+"</div>";
  if(!list.length)h+='<div class="card">'+emptyStateHtml("check",t("Notification নেই","No notifications"),
    t("",""),
    "close-overlay",t("হোমে ফিরে যান","Back to home"))+"</div>";
@@ -5431,13 +5448,14 @@ function shortSlotLabel(slot){const mode=fastingMode();
 function slotTimeLabel(slot){const d=mealSchedule().find(x=>x.slot===slot);if(!d)return"";
  if(d.key==="sehri")return fmtMealTime(d.h,d.m)+" – "+fmtMealTime(d.endH,d.endM);
  return fmtMealTime(d.h,d.m)}
-// One meal, one aligned grid row: label+time | dish | পুষ্টি তথ্য / বদলান.
+// One meal, one aligned grid row: label+time | dish | পুষ্টি তথ্য / রেসিপি দেখুন / খাবার বদলান.
 function mealRowHtml(slot,ic,r,swapV){
  return '<div class="meal-row"><button type="button" class="meal-row-main" data-act="open-recipe" data-v="'+r.id+'" aria-label="'+escAttr(shortSlotLabel(slot)+": "+langName(r))+'">'+
  '<span class="meal-row-top"><span class="meal-row-ic">'+icon(dishIcon(r),18)+'</span>'+
  '<span class="meal-row-label">'+esc(shortSlotLabel(slot))+' · '+esc(slotTimeLabel(slot))+'</span></span>'+
  '<span class="meal-row-dish"><b>'+esc(langName(r))+'</b></span></button>'+
  '<span class="meal-row-actions">'+nutriBtn("recipe",r.id)+
+ '<button type="button" class="meal-act-btn" data-act="open-recipe" data-v="'+r.id+'">'+icon("book",15)+t("রেসিপি দেখুন","See recipe")+"</button>"+
  '<button type="button" class="meal-act-btn" data-act="plan-swap" data-v="'+swapV+'">'+icon("shuffle",15)+t("খাবার বদলান","Change dish")+"</button></span></div>"}
 // ---- 30-day plan view ----
 function renderPlan(limit,embedded){const days=plan30().slice(0,limit||30);const spInfo=specialPlanInfo();
@@ -5791,26 +5809,24 @@ function notifToggleRow(key,ic,title,desc){
  '<button type="button" class="switch'+(on?" on":"")+'" data-act="notif-toggle" data-v="'+key+'" role="switch" aria-checked="'+on+'" aria-label="'+escAttr(title)+'"><i></i></button></div>'}
 // The one clear Allow path to REAL phone notifications. The bell
 // panel inside the app is not a substitute: this button asks Chrome
-// (Notification.requestPermission in the tap), and on Allow a test
-// notification is sent through the service worker immediately.
-function phoneNotifInnerHtml(withTest){
+// (Notification.requestPermission in the tap). Once allowed, that
+// is it — just show the on status, no extra buttons.
+function phoneNotifInnerHtml(){
  const perm=notifPermission();
- if(perm==="granted")return '<div class="ok-box">'+icon("check",17)+" "+t("ফোনের Notification চালু আছে — অ্যাপ বন্ধ থাকলেও আসবে।","Phone notifications are on — they arrive even when the app is closed.")+"</div>"+
-  (withTest?'<button class="btn secondary block mt" data-act="notif-test">'+icon("bell",18)+t("পরীক্ষামূলক Notification পাঠান","Send a test notification")+"</button>":"");
+ if(perm==="granted")return '<div class="ok-box">'+icon("check",17)+" "+t("ফোনের Notification চালু আছে — অ্যাপ বন্ধ থাকলেও আসবে।","Phone notifications are on — they arrive even when the app is closed.")+"</div>";
  if(perm==="denied")return '<div class="amber-box">'+icon("warn",17)+" "+
-  t("Notification বন্ধ আছে। Chrome-এর ⋮ → Settings → Site settings → Notifications → এই সাইট → Allow করুন। তারপর এখানে ফিরে পরীক্ষা করুন।",
-    "Notifications are blocked. In Chrome: ⋮ → Settings → Site settings → Notifications → this site → Allow. Then come back here and test.")+"</div>"+
-  '<button class="btn block mt" data-act="notif-test">'+icon("bell",18)+t("Allow করার পর পরীক্ষা করুন","Test after allowing")+"</button>";
+  t("Notification বন্ধ আছে। Chrome-এর ⋮ → Settings → Site settings → Notifications → এই সাইট → Allow করুন।",
+    "Notifications are blocked. In Chrome: ⋮ → Settings → Site settings → Notifications → this site → Allow.")+"</div>";
  if(perm==="unsupported")return '<div class="amber-box">'+icon("warn",17)+" "+
   t("এই ব্রাউজারে ফোনের Notification নেই। Chrome-এ সাইট খুলে Allow করুন।","This browser has no phone notifications. Open the site in Chrome and Allow.")+"</div>";
  return '<button class="btn block" data-act="notif-permission">'+icon("bell",19)+
   t("Allow করুন — ফোনে Notification চালু করুন","Allow — turn on phone notifications")+"</button>"+
-  '<p class="sub mt">'+t("চাপ দিলে Chrome Allow চাইবে। Allow করলেই পরীক্ষার Notification ফোনে যাবে, আর অ্যাপ বন্ধ থাকলেও খাবার ও পানির Notification আসবে।",
-   "Chrome will ask to Allow. As soon as you allow, a test notification goes to your phone, and meal and water notifications will arrive even when the app is closed.")+"</p>"}
+  '<p class="sub mt">'+t("চাপ দিলে Chrome Allow চাইবে। Allow করলে অ্যাপ বন্ধ থাকলেও খাবার ও পানির Notification ফোনে আসবে।",
+   "Chrome will ask to Allow. Once allowed, meal and water notifications will arrive on your phone even when the app is closed.")+"</p>"}
 function notifSettingsHtml(){
  const n=notifPrefs();
  let h='<h3>'+icon("bell",20)+t("Notification","Notifications")+"</h3>";
- h+='<div class="mt">'+phoneNotifInnerHtml(false)+"</div>";
+ h+='<div class="mt">'+phoneNotifInnerHtml()+"</div>";
  h+=notifToggleRow("meal","meals",t("খাবারের Notification","Meal reminder"),
    t("প্রতিবেলার খাবারের আগে Notification দেবে","Reminds you before each meal"))+
  '<label>'+t("খাবারের কত মিনিট আগে","How many minutes before the meal")+'</label><div class="seg">'+
@@ -5827,8 +5843,7 @@ function notifSettingsHtml(){
  '<label>'+t("নিরব সময় (এই সময়ে Notification যাবে না)","Quiet hours (no notifications then)")+'</label>'+
  '<div class="grid2"><div><label>'+t("শুরু","From")+'</label><input type="time" data-notif-bind="quietStart" value="'+escAttr(n.quietStart||"22:00")+'"></div>'+
  '<div><label>'+t("শেষ","Until")+'</label><input type="time" data-notif-bind="quietEnd" value="'+escAttr(n.quietEnd||"07:00")+'"></div></div>'+
- '<button class="btn secondary block mt" data-act="notif-test">'+icon("bell",18)+t("পরীক্ষামূলক Notification পাঠান","Send a test notification")+"</button>"+
- '<p class="sub mt">'+t("Allow করলে অ্যাপ পুরোপুরি বন্ধ থাকলেও খাবার ও পানির Notification ফোনে আসবে; চাপ দিলে Daily Meal খুলবে। সার্ভারে শুধু Notification পাঠানোর ঠিকানা আর reminder-এর সময়টুকু যায় — আপনার নাম, বাজেট, খাবার বা স্বাস্থ্যের কোনো তথ্য যায় না, সেগুলো ফোনেই থাকে। উপরের পরীক্ষার বোতামে চাপ দিয়ে যাচাই করুন ফোনে বার্তা আসে কিনা।","When allowed, meal and water notifications arrive on your phone even when the app is fully closed; tapping one opens Daily Meal. Only the notification address and the reminder times go to the server — your name, budget, food and health information never leave the phone. Use the test button above to check that a message reaches your phone.")+"</p>";
+ '<p class="sub mt">'+t("Allow করলে অ্যাপ পুরোপুরি বন্ধ থাকলেও খাবার ও পানির Notification ফোনে আসবে; চাপ দিলে Daily Meal খুলবে। সার্ভারে শুধু Notification পাঠানোর ঠিকানা আর reminder-এর সময়টুকু যায় — আপনার নাম, বাজেট, খাবার বা স্বাস্থ্যের কোনো তথ্য যায় না, সেগুলো ফোনেই থাকে।","When allowed, meal and water notifications arrive on your phone even when the app is fully closed; tapping one opens Daily Meal. Only the notification address and the reminder times go to the server — your name, budget, food and health information never leave the phone.")+"</p>";
  return h}
 function inQuietHours(now){
  const n=notifPrefs();const cur=now.getHours()*60+now.getMinutes();
@@ -8013,12 +8028,23 @@ function portionText(r,m){
      ?" ("+t("রান্না হলে প্রায় ","cooked about ")+qtyLabel(f,cooked)+")":"";
    return esc(langName(f))+" "+t("কাঁচা ","raw ")+qtyLabel(f,raw)+cookedText});
  return parts.join(" · ")}
+function setRecipeTabActive(v){recipeTab=v;document.querySelectorAll("[data-recipe-tab]").forEach(b=>{const on=b.dataset.recipeTab===v;b.classList.toggle("on",on);b.setAttribute("aria-current",on?"true":"false")})}
+function initRecipeTabs(){const sheet=document.querySelector("#overlay .sheet");if(!sheet||!sheet.querySelector(".recipe-tabs"))return;
+ sheet.onscroll=()=>{const head=sheet.querySelector(".recipe-head");
+  const line=sheet.getBoundingClientRect().top+(head?head.offsetHeight:0)+24;let cur=null;
+  sheet.querySelectorAll("[data-recipe-sec]").forEach(sec=>{if(sec.getBoundingClientRect().top<=line)cur=sec.dataset.recipeSec});
+  if(sheet.scrollTop+sheet.clientHeight>=sheet.scrollHeight-4)cur="portions";
+  if(cur&&cur!==recipeTab)setRecipeTabActive(cur)}}
 function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+t("রেসিপি","Recipe")+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+recipeCard(r||EMPTY_RECIPE);
  const factor=headFactor()*mealMult(r);const proc=detailedProcess(r,factor);const cookedToday=!!(S.cooked&&S.cooked[todayStr()+":"+r.id]);
  const ings=effectiveIngredients(r,oilFoodId()).filter(i=>i.food!=="spices");
  const spices=recipeSpices(r);const n=recipeNutrients(r);const fav=S.favs.includes(r.id);
  const slotLabel=r.fastingOnly==="sehri"?t("সেহরি","Sehri"):r.fastingOnly==="iftar"?t("ইফতার","Iftar"):r.slot==="breakfast"?t("সকালের নাস্তা","Breakfast"):r.slot==="main"?t("দুপুর + রাত","Lunch + dinner"):t("বিকেলের নাস্তা","Snack");
- let h='<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+esc(langName(r))+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>";
+ if(recipeTabFor!==r.id){recipeTabFor=r.id;recipeTab="ingredients"}
+ const recipeTabs=[["ingredients",t("উপকরণ","Ingredients")],["steps",t("রান্নার ধাপ","Steps")],["nutrition",t("পুষ্টি তথ্য","Nutrition")],["portions",t("কে কতটুকু খাবেন","Portions")]];
+ let h='<div class="sheet-head recipe-head"><div class="recipe-head-row"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+esc(langName(r))+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+'</button></div>'+
+  '<div class="recipe-tabs" role="navigation" aria-label="'+escAttr(t("রেসিপির অংশ","Recipe sections"))+'">'+
+  recipeTabs.map(([v,label])=>'<button type="button" class="'+(recipeTab===v?"on":"")+'" data-act="recipe-tab" data-v="'+v+'" data-recipe-tab="'+v+'" aria-current="'+(recipeTab===v?"true":"false")+'">'+esc(label)+"</button>").join("")+"</div></div>";
  h+='<div class="card hero"><div class="row"><div class="ic" style="background:rgba(255,255,255,.2);color:#fff">'+icon(dishIcon(r),28)+'</div><div class="grow"><span class="badge grey">'+slotLabel+"</span>"+
   '<h2 class="mt" style="margin-top:6px">'+esc(langName(r))+"</h2></div>"+
   '<button class="fav-btn '+(fav?"on":"")+'" data-act="fav" data-v="'+r.id+'" style="color:#fff">'+icon("star",26)+t("প্রিয়","Save")+"</button></div>"+
@@ -8042,10 +8068,10 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
  if(S.members.some(m=>+m.age<2))h+='<div class="amber-box">'+icon("warn",17)+" "+t("2 বছরের নিচের শিশুর ভাগ আলাদা করে লবণ-মরিচ ছাড়া বানান।","Make the under-2 portion separately, without salt or chilli.")+"</div>";
  if(hasCondition("diabetes"))h+='<div class="amber-box">'+icon("leaf",17)+" "+(isSolo()?t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে আপনার পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in your portion below."):t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে প্রতিজনের পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in the per-member portions below."))+"</div>";
  if(hasCondition("hypertension"))h+='<div class="amber-box">'+icon("leaf",17)+" "+t("উচ্চ রক্তচাপ থাকলে লবণ কমানো হয়েছে (দিনে সর্বোচ্চ 3 গ্রাম লক্ষ্য)।","Salt is reduced for high blood pressure (target max 3g/day).")+"</div>";
- h+='<div class="card"><button type="button" class="btn secondary block nutri-wide" data-nutri="recipe:'+r.id+'">'+icon("chart",20)+t("এই খাবারের পুষ্টি তথ্য দেখুন","See this dish's nutrition")+"</button></div>";
+ h+='<div class="card" id="recipe-sec-nutrition" data-recipe-sec="nutrition"><button type="button" class="btn secondary block nutri-wide" data-nutri="recipe:'+r.id+'">'+icon("chart",20)+t("এই খাবারের পুষ্টি তথ্য দেখুন","See this dish's nutrition")+"</button></div>";
  const aggItems=aggregateRecipeIngredients([r],{members:S.members,guests:guestsToday()}).items.filter(i=>!i.isSpice);
  const recipeIssues=validateRecipe(r).filter(i=>i.level==="warn");
- h+='<div class="card"><h2>'+icon("basket",24)+t("কী কী লাগবে, কতটুকু","What you need, and how much")+'</h2>'+
+ h+='<div class="card" id="recipe-sec-ingredients" data-recipe-sec="ingredients"><h2>'+icon("basket",24)+t("কী কী লাগবে, কতটুকু","What you need, and how much")+'</h2>'+
   '<p class="sub">'+(isSolo()?t("আপনার জন্য মোট পরিমাণ","Total amount for you"):t("সবার জন্য মোট পরিমাণ","Total amount for everyone"))+
   (r.slot==="main"?t(" (দুপুর + রাত)"," (lunch + dinner)"):"")+" · "+
   t("কাঁচা পরিমাণ রান্নার জন্য, কেনার পরিমাণ হাড়/খোসাসহ","raw amount is for cooking, buying amount includes bone/peel")+"</p>"+
@@ -8074,13 +8100,13 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
   '<label>'+t("সাধারণ রান্নার তেল বদলান","Change everyday cooking oil")+"</label>"+oilPicker()+
   (requiredFat(r)?'<p class="sub">'+t("খেয়াল করুন: এই রেসিপির ","Note: this recipe's ")+(requiredFat(r).kind==="mustard"?t("সরিষার তেল","mustard oil"):t("ঘি","ghee"))+t(" সাধারণ তেল বদলালেও বদলাবে না, ওটা এই পদের জন্যই লাগে।"," stays even if you change the everyday oil, this dish needs it.")+"</p>":"")+"</div>";
  const phases=[["prep",t("প্রস্তুতি","Preparation")],["cook",t("রান্না","Cooking")],["finish",t("পরিবেশন ও সংরক্ষণ","Serving & storage")]];
- h+='<div class="card"><h2>'+icon("book",24)+t("ধাপে ধাপে রান্না","Step-by-step cooking")+"</h2>"+
+ h+='<div class="card" id="recipe-sec-steps" data-recipe-sec="steps"><h2>'+icon("book",24)+t("ধাপে ধাপে রান্না","Step-by-step cooking")+"</h2>"+
   '<button class="btn primary-big block" data-act="cook-start" data-v="'+r.id+'">'+icon("meals",24)+t("এক ধাপ করে রান্না শুরু করুন","Cook one step at a time")+"</button>"+
   
   phases.map(([ph,label])=>{const steps=proc.steps.filter(s=>s.phase===ph);if(!steps.length)return "";
    return '<h3 class="mt">'+label+"</h3><ol style=\"margin:8px 0;padding-left:22px\">"+steps.map(s=>'<li style="margin:8px 0">'+esc(S.lang==="bn"?s.bn:s.en)+' <span class="badge grey">'+icon("clock",13)+" "+bnNum(s.minutes)+" "+t("মিনিট","min")+"</span></li>").join("")+"</ol>"}).join("")+
   "</div>";
- h+='<div class="card"><h2>'+icon(isSolo()?"user":"family",24)+(isSolo()?t("আপনি কতটুকু খাবেন","How much you will eat"):t("কে কতটুকু খাবেন","Who eats how much"))+'</h2>'+
+ h+='<div class="card" id="recipe-sec-portions" data-recipe-sec="portions"><h2>'+icon(isSolo()?"user":"family",24)+(isSolo()?t("আপনি কতটুকু খাবেন","How much you will eat"):t("কে কতটুকু খাবেন","Who eats how much"))+'</h2>'+
   '<p class="sub">'+t("প্রতি বেলায় প্রত্যেকের ভাগ।","Each person's share at every meal.")+(r.slot==="main"?t(" দুপুর ও রাতে একই রান্না খাওয়া হবে।"," The same cooking is eaten at lunch and dinner."):"")+"</p>"+
   '<div class="ing-list">'+
   S.members.map(m=>'<div class="ing-row"><div class="ing-top"><b>'+esc(m.name)+"</b></div>"+
@@ -8887,7 +8913,7 @@ function render(){document.documentElement.lang=S.lang==="bn"?"bn":"en";S.simple
   document.querySelectorAll(".card h2,.card h3,.sheet-head h2,.nutri-head h2,.home-options-head,.seg-head").forEach(el=>{
    el.style.fontSize="";let size=parseFloat(getComputedStyle(el).fontSize)||16;
    while(el.scrollWidth>el.clientWidth+1&&size>12){size-=0.5;el.style.fontSize=size+"px"}});
-  animatePendingSwitch();renderToast()};
+  animatePendingSwitch();renderToast();initRecipeTabs()};
  if(!S.onboarded){app.innerHTML=easyWords(renderOnboarding());
   if(!langChanged&&(prevOnboarded!==false||prevObStep!==obStep)){
    const w=app.querySelector(".wrap.enter");if(w)w.classList.add("page-in")}
@@ -9024,23 +9050,17 @@ const actions={
  "notif-water-mins":v=>{S.notif.waterMins=+v;save();render()},
  "notif-permission":async()=>{if(!("Notification" in window)){toast(t("এই ব্রাউজারে Notification নেই। Chrome-এ সাইট খুলে Allow করুন।","No notifications in this browser. Open the site in Chrome and Allow."));return}
   // requestPermission runs inside this tap so Chrome shows its
-  // Allow popup; on grant the SW test goes out immediately.
+  // Allow popup; on grant we only sync the push subscription.
   let perm="denied";try{perm=await Notification.requestPermission()}catch(e){}
   render();
   if(perm==="granted"){
    // Subscribe to Web Push right away so reminders arrive even
-   // when the app is fully closed, then send the test message.
+   // when the app is fully closed. Allowed means allowed — no
+   // extra message is sent.
    await syncPushSubscription(true);
-   const sent=await sendPhoneNotification("Daily Meal",t("Notification চালু হয়েছে। অ্যাপ বন্ধ থাকলেও খাবার ও পানির Notification এভাবেই ফোনে আসবে।","Reminders are on. Meal and water notifications will arrive on your phone like this, even when the app is closed."),"home");
-   toast(sent?t("Notification চালু হয়েছে, পরীক্ষার বার্তা ফোনে গেছে।","Reminders on, the test message went to your phone.")
-    :t("Allow হয়েছে, কিন্তু এই ব্রাউজারে ফোনে বার্তা দেখানো যাচ্ছে না। Chrome-এ install করে আবার পরীক্ষা করুন।","Allowed, but this browser cannot show phone messages. Install from Chrome and test again."))}
+   render();
+   toast(t("Notification চালু হয়েছে।","Reminders on."))}
   else toast(t("Allow হয়নি। Chrome-এর ⋮ → Settings → Site settings → Notifications → এই সাইট → Allow করুন।","Not allowed. In Chrome: ⋮ → Settings → Site settings → Notifications → this site → Allow."),true)},
- "notif-test":async()=>{if(notifPermission()==="granted"){
-   const sent=await sendPhoneNotification("Daily Meal",t("এটি পরীক্ষার বার্তা। খাবার, পানি ও বাজারের Notification এভাবেই ফোনে আসবে।","This is a test message. Meal, water and bazaar reminders arrive on your phone like this."),"home");
-   toast(sent?t("পরীক্ষার বার্তা ফোনে পাঠানো হয়েছে, উপরে দেখুন।","Test message sent to your phone, look at the top.")
-    :t("এই ব্রাউজারে ফোনে বার্তা দেখানো যাচ্ছে না। অ্যাপ খোলা থাকলে ঘণ্টা চিহ্নে Notification দেখা যাবে।","This browser cannot show phone messages. While the app is open, the bell shows reminders."))}
-  else if(notifPermission()==="default"){actions["notif-permission"]()}
-  else toast(t("আগে Chrome-এর ⋮ → Settings → Site settings → Notifications → এই সাইট → Allow করুন","First Allow in Chrome: ⋮ → Settings → Site settings → Notifications → this site → Allow"),true)},
  "open-notif-settings":()=>{settingsSection="notif";overlay="settings";render()},
  "reminder-done":v=>{S.reminderDone[v]=todayStr();save();render();toast(t("Notification সম্পন্ন","Reminder done"))},
  "reminder-snooze":v=>{S.reminderSnooze[v]=Date.now()+3600000;save();render();toast(t("1 ঘণ্টা পরে আবার Notification দেব","Snoozed for 1 hour"))},
@@ -9246,6 +9266,12 @@ const actions={
  "guest":v=>{const cur=guestsToday();const next=Math.max(0,Math.min(50,cur+(+v)));S.guests=next;S.guestDate=todayStr();if(next!==cur)pendingGuestPop=true;save();render()},
  "open-recipe":v=>{openRecipeId=v;overlay="recipe";S.recent=[v,...S.recent.filter(x=>x!==v)].slice(0,12);save();render();
    const ov=$("#overlay");if(ov)ov.scrollTop=0},
+ "recipe-tab":v=>{const sheet=document.querySelector("#overlay .sheet");
+   const sec=document.getElementById("recipe-sec-"+v);if(!sheet||!sec)return;
+   setRecipeTabActive(v);
+   const head=sheet.querySelector(".recipe-head");
+   const top=sheet.scrollTop+sec.getBoundingClientRect().top-sheet.getBoundingClientRect().top-(head?head.offsetHeight:0)-8;
+   sheet.scrollTo({top:Math.max(0,top),behavior:reducedMotion()?"auto":"smooth"})},
  "fav":v=>{S.favs=S.favs.includes(v)?S.favs.filter(x=>x!==v):[v,...S.favs];save();render()},
  "set-today":v=>{const r=recipeById(v);if(!r)return;
   if(!recipeAllowedFamily(r)){toast(t("এই রেসিপি অ্যালার্জি/খাদ্যাভ্যাস/স্বাস্থ্য-নিয়মের কারণে আজকের প্ল্যানে বসানো যাবে না","This recipe cannot be set today due to allergy/diet/health rules"));return}
