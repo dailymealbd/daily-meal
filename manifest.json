@@ -1,0 +1,17 @@
+{
+  "name": "Daily Meal",
+  "short_name": "Daily Meal",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#F3F8FB",
+  "theme_color": "#0E3448",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
