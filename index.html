@@ -1683,6 +1683,66 @@ function gramsPerUnitFood(food) {
   if (food.unit === "litre") return food.id === "milk" ? 1030 : 920;
   return 1000;
 }
+// One weight language everywhere:
+// - recipe gramsPerPerson = raw edible grams for one standard adult meal
+//   (milk/oil are stored as grams too; 1 litre oil = 920g, milk = 1030g);
+// - bazaar/stock grams = as-bought purchase grams (bone, shell, peel and
+//   trimming waste included), converted through ediblePortion;
+// - cooked grams = raw edible grams x cookingYield, shown only as a serving
+//   equivalent and never fed back into nutrition or bazaar maths.
+// nutrientBasis "cooked" marks the few legacy values that described cooked
+// meat; foodProfile100 converts them back to a raw-edible basis.
+var FOOD_META = {
+  rice:{edible:.99,yield:2.8}, atta:{edible:1,yield:1.25}, maida:{edible:1,yield:1.25},
+  suji:{edible:1,yield:2.6}, muri:{edible:1,yield:1}, chira:{edible:1,yield:1.8},
+  masoor:{edible:1,yield:2.5}, mug:{edible:1,yield:2.5}, butor:{edible:1,yield:2.4},
+  khesari:{edible:1,yield:2.4}, chola:{edible:1,yield:2.3}, soybean:{edible:1,yield:2.2},
+  egg:{edible:1,yield:.95,ediblePerPiece:50}, milk:{edible:1,yield:1}, doi:{edible:1,yield:1},
+  chicken:{edible:.7,yield:.73,nutrientBasis:"cooked"}, beef:{edible:.85,yield:.75,nutrientBasis:"cooked"},
+  kolija:{edible:.95,yield:.75,nutrientBasis:"cooked"}, shrimp:{edible:.55,yield:.8},
+  ilish:{edible:.65,yield:.82}, rui:{edible:.68,yield:.82}, katla:{edible:.68,yield:.82},
+  pangas:{edible:.72,yield:.82}, telapia:{edible:.68,yield:.82}, tilapia:{edible:.68,yield:.82},
+  mola:{edible:.9,yield:.85}, puti:{edible:.88,yield:.85}, kachki:{edible:.92,yield:.85},
+  koi:{edible:.68,yield:.82}, shing:{edible:.7,yield:.82}, pabda:{edible:.72,yield:.82},
+  tengra:{edible:.72,yield:.82}, chapila:{edible:.75,yield:.82}, boal:{edible:.72,yield:.82},
+  banana:{edible:.75,yield:1,ediblePerPiece:90}, lebu:{edible:.45,yield:1,ediblePerPiece:27},
+  narkel:{edible:.5,yield:1,ediblePerPiece:200}, anaras:{edible:.55,yield:1,ediblePerPiece:495},
+  potato:{edible:.85,yield:.95}, onion:{edible:.9,yield:.85}, ada:{edible:.85,yield:.9},
+  rosun:{edible:.8,yield:.9}, greens:{edible:.8,yield:.65}, palong:{edible:.85,yield:.65},
+  datashak:{edible:.8,yield:.65}, pumpkin:{edible:.75,yield:.9}, lau:{edible:.85,yield:.9},
+  pepe:{edible:.8,yield:.9}, "paka-pepe":{edible:.75,yield:1}, peyara:{edible:.92,yield:1},
+  aam:{edible:.7,yield:1}, komla:{edible:.72,yield:1}, tormuj:{edible:.55,yield:1},
+  kathal:{edible:.35,yield:1}, lichu:{edible:.55,yield:1}, khejur:{edible:.85,yield:1},
+  oil:{edible:1,yield:1}, "mustard-oil":{edible:1,yield:1}, ghee:{edible:1,yield:1},
+  salt:{edible:1,yield:1}, sugar:{edible:1,yield:1}
+};
+function foodMeta(food){
+  const f=typeof food==="string"?foodById(food):food;
+  if(!f)return{edible:1,yield:1,nutrientBasis:"raw"};
+  const base=f.category==="veg"?{edible:.88,yield:.9}:f.category==="leafy"?{edible:.82,yield:.65}:
+    f.category==="fruit"?{edible:.8,yield:1}:f.category==="fish"?{edible:.7,yield:.82}:
+    f.category==="protein"?{edible:.85,yield:.8}:{edible:1,yield:1};
+  return Object.assign({nutrientBasis:"raw"},base,FOOD_META[f.id]||{});
+}
+function purchaseGramsForEdible(food,edibleGrams){
+  const f=typeof food==="string"?foodById(food):food;if(!f||!(edibleGrams>0))return 0;
+  const meta=foodMeta(f);
+  if(f.unit==="piece"&&meta.ediblePerPiece){
+    return Math.ceil(edibleGrams/meta.ediblePerPiece-1e-9)*gramsPerUnitFood(f);
+  }
+  return edibleGrams/Math.max(.1,meta.edible||1);
+}
+function edibleGramsForPurchase(food,purchaseGrams){
+  const f=typeof food==="string"?foodById(food):food;if(!f||!(purchaseGrams>0))return 0;
+  const meta=foodMeta(f);
+  if(f.unit==="piece"&&meta.ediblePerPiece){
+    return purchaseGrams/gramsPerUnitFood(f)*meta.ediblePerPiece;
+  }
+  return purchaseGrams*(meta.edible||1);
+}
+function cookedGramsForEdible(food,edibleGrams){
+  return Math.max(0,edibleGrams||0)*(foodMeta(food).yield||1);
+}
 var VITAMINS = {
   greens: { vitA: 500, vitC: 40 },
   palong: { vitA: 469, vitC: 28 },
@@ -1736,9 +1796,23 @@ var VITAMINS = {
   kochu: { vitA: 2, vitC: 5 },
   chichinga: { vitA: 2, vitC: 10 },
   potol: { vitA: 13, vitC: 29 },
-  shalgom: { vitA: 0, vitC: 21 }
+  shalgom: { vitA: 0, vitC: 21 },
+  rice: { vitA: 0, vitC: 0 }, atta: { vitA: 0, vitC: 0 }, maida: { vitA: 0, vitC: 0 },
+  suji: { vitA: 0, vitC: 0 }, muri: { vitA: 0, vitC: 0 }, chira: { vitA: 0, vitC: 0 },
+  butor: { vitA: 3, vitC: 3 }, khesari: { vitA: 3, vitC: 3 },
+  chicken: { vitA: 10, vitC: 0 }, beef: { vitA: 0, vitC: 0 }, shrimp: { vitA: 54, vitC: 0 },
+  rui: { vitA: 30, vitC: 0 }, katla: { vitA: 30, vitC: 0 }, pangas: { vitA: 20, vitC: 0 },
+  telapia: { vitA: 20, vitC: 0 }, tilapia: { vitA: 20, vitC: 0 }, koi: { vitA: 40, vitC: 0 },
+  shing: { vitA: 40, vitC: 0 }, pabda: { vitA: 30, vitC: 0 }, tengra: { vitA: 40, vitC: 0 },
+  chapila: { vitA: 50, vitC: 0 }, boal: { vitA: 30, vitC: 0 },
+  oil: { vitA: 0, vitC: 0 }, "mustard-oil": { vitA: 0, vitC: 0 },
+  "olive-oil": { vitA: 0, vitC: 0 }, "sunflower-oil": { vitA: 0, vitC: 0 },
+  ghee: { vitA: 300, vitC: 0 }, sugar: { vitA: 0, vitC: 0 }, salt: { vitA: 0, vitC: 0 },
+  peanut: { vitA: 0, vitC: 0 }, ada: { vitA: 0, vitC: 5 }, rosun: { vitA: 0, vitC: 31 },
+  narkel: { vitA: 0, vitC: 3 }, khejur: { vitA: 7, vitC: 0 }
 };
-var vitaminsOf = (foodId) => VITAMINS[foodId] ?? { vitA: 0, vitC: 0 };
+// Missing vitamin data stays unknown (null); it is never silently read as 0.
+var vitaminsOf = (foodId) => VITAMINS[foodId] ?? { vitA: null, vitC: null };
 var ALLERGENS = [
   { id: "beef", bn: "গরুর মাংস", en: "Beef" },
   { id: "chicken", bn: "মুরগি", en: "Chicken" },
@@ -2167,106 +2241,218 @@ var LOCATIONS = {
     "নেত্রকোণা (Netrokona)": ["নেত্রকোণা সদর (Sadar)", "দুর্গাপুর (Durgapur)"]
   }
 };
+function memberCategory(m){
+  const age=Math.max(0,Number(m&&m.age)||0);
+  const female=m&&m.gender==="female";
+  const pregnant=female&&m.pregnancy&&m.pregnancy!=="none";
+  const lactating=female&&!!m.breastfeeding;
+  if(pregnant)return{id:"pregnant",bn:"গর্ভবতী",en:"Pregnant"};
+  if(lactating)return{id:"lactating",bn:"দুগ্ধদানকারী মা",en:"Breastfeeding mother"};
+  if(age<1)return{id:"infant",bn:"শিশু (১ বছরের নিচে)",en:"Infant"};
+  if(age<10)return{id:"child",bn:"শিশু",en:"Child"};
+  if(age<18)return{id:"adolescent",bn:"কিশোর/কিশোরী",en:"Adolescent"};
+  if(age>=60)return{id:"older",bn:"বয়স্ক",en:"Older adult"};
+  return female?{id:"adult-female",bn:"প্রাপ্তবয়স্ক নারী",en:"Adult female"}:{id:"adult-male",bn:"প্রাপ্তবয়স্ক পুরুষ",en:"Adult male"};
+}
+function memberGoal(m){
+  const needs=Array.isArray(m&&m.needs)?m.needs:[];
+  const age=Math.max(0,Number(m&&m.age)||0);
+  const pregnant=m&&m.gender==="female"&&m.pregnancy&&m.pregnancy!=="none";
+  const lactating=m&&m.gender==="female"&&!!m.breastfeeding;
+  if(pregnant)return"pregnancy";
+  if(lactating)return"lactation";
+  if(age<18)return"growth";
+  const g=m&&m.goal;
+  if(g==="athlete"||needs.includes("athlete"))return"athlete";
+  if(g==="strength"||needs.includes("muscle"))return"muscle";
+  if(g==="fatloss"||needs.includes("fatloss"))return"fatloss";
+  if(g==="weightgain")return"weightgain";
+  if(g==="aging"||needs.includes("elderly")||age>=60)return"aging";
+  return"maintenance";
+}
 function memberTargets(m) {
   const needs = Array.isArray(m.needs) ? m.needs : [];
   const hasNeed = id => needs.includes(id);
-  const w = m.weightKg > 0 ? m.weightKg : m.age < 15 ? 20 + m.age * 2 : 60;
-  const h = m.heightCm > 0 ? m.heightCm : m.age < 15 ? 100 + m.age * 5 : 165;
-  let kcal;
-  if (m.age < 15) {
-    kcal = m.age <= 3 ? 1100 : m.age <= 6 ? 1400 : m.age <= 9 ? 1700 : m.age <= 12 ? 2000 : 2300;
-    if (m.goal === "energy")
-      kcal += 150;
+  const age = Math.max(0,Number(m.age)||0);
+  const female = m.gender === "female";
+  const pregnant = female && m.pregnancy && m.pregnancy !== "none";
+  const lactating = female && !!m.breastfeeding;
+  const category = memberCategory(m);
+  const goal = memberGoal(m);
+  const w = m.weightKg > 0 ? m.weightKg : age < 18 ? 12 + age * 2.2 : 60;
+  const h = m.heightCm > 0 ? m.heightCm : age < 18 ? 75 + age * 5 : 165;
+  // BMI is one formula for adult men and women. It is deliberately not
+  // calculated for children/adolescents, where adult cut-offs do not apply.
+  const bmi = age >= 18 && m.heightCm > 0 && m.weightKg > 0
+    ? Math.round(m.weightKg / Math.pow(m.heightCm / 100, 2) * 10) / 10 : null;
+  let bmr = null, pal = null, tdee = null, kcal;
+  if (age >= 18) {
+    // Mifflin-St Jeor is used only for adults (including pregnant/lactating
+    // adults as the base, then trimester/stage additions are applied).
+    bmr = Math.round(10 * w + 6.25 * h - 5 * age + (female ? -161 : 5));
+    pal = m.activity === "low" ? 1.4 : m.activity === "high" ? 1.725 : 1.55;
+    if (hasNeed("sedentary")) pal = Math.min(pal, 1.4);
+    if (goal === "athlete") pal = Math.max(pal, 1.9);
+    else if (hasNeed("gym") || goal === "muscle") pal = Math.max(pal, 1.725);
+    tdee = Math.round(bmr * pal);
+    kcal = tdee;
+    if (!pregnant && !lactating) {
+      if (goal === "muscle") kcal += 250;
+      else if (goal === "weightgain") kcal += 400;
+      else if (goal === "athlete") kcal += 200;
+      else if (goal === "fatloss" && (bmi === null || bmi >= 18.5)) {
+        // Controlled deficit: never more than 20% of TDEE or 500 kcal.
+        kcal -= Math.min(500, Math.round(tdee * 0.2));
+      }
+    }
+    if (pregnant) kcal += m.pregnancy === "t3" ? 450 : m.pregnancy === "t2" ? 340 : 0;
+    else if (hasNeed("pregnancy") && female && !lactating) kcal += 340;
+    if (lactating) {
+      const stage = m.lactationStage || "0-6";
+      kcal += stage === "12+" ? 300 : stage === "6-12" ? 400 : 500;
+    }
   } else {
-    const bmr = m.gender === "male" ? 10 * w + 6.25 * h - 5 * m.age + 5 : 10 * w + 6.25 * h - 5 * m.age - 161;
-    let factor = m.activity === "low" ? 1.4 : m.activity === "high" ? 1.725 : 1.55;
-    if (hasNeed("sedentary")) factor = Math.min(factor, 1.4);
-    if (hasNeed("athlete")) factor = Math.max(factor, 1.9);
-    else if (hasNeed("gym")) factor = Math.max(factor, 1.725);
-    kcal = bmr * factor;
-    if (m.goal === "strength" || hasNeed("muscle"))
-      kcal += 250;
-    if (m.goal === "weightgain")
-      kcal += 400;
-    // Never a calorie deficit in pregnancy/breastfeeding, in the teens,
-    // or when underweight (BMI < 18.5).
-    const bmiNow = m.heightCm > 0 && m.weightKg > 0 ? m.weightKg / Math.pow(m.heightCm / 100, 2) : null;
-    const pregnantOrBF = m.gender === "female" && (m.pregnancy !== "none" || m.breastfeeding || hasNeed("pregnancy"));
-    if ((m.goal === "fatloss" || hasNeed("fatloss")) && !pregnantOrBF && m.age >= 18 && (bmiNow === null || bmiNow >= 18.5))
-      kcal -= 400;
-    if (hasNeed("pregnancy") && m.gender === "female" && m.pregnancy === "none" && !m.breastfeeding)
-      kcal += 340;
-    if (m.gender === "female" && m.pregnancy === "t2")
-      kcal += 340;
-    if (m.gender === "female" && m.pregnancy === "t3")
-      kcal += 450;
-    if (m.gender === "female" && m.breastfeeding)
-      kcal += 500;
+    // Child/adolescent reference energy by age, sex and activity. No adult
+    // BMR, no adult BMI and no weight-loss deficit in this branch.
+    const base = age < 1 ? 650 : age <= 3 ? 1100 : age <= 6 ? 1400 : age <= 9 ? 1700 :
+      age <= 12 ? (female ? 1950 : 2050) : age <= 15 ? (female ? 2200 : 2500) : (female ? 2350 : 2750);
+    const activityAdj = m.activity === "low" ? 0.92 : m.activity === "high" || hasNeed("athlete") ? 1.15 : 1;
+    kcal = base * activityAdj;
+    if (m.goal === "energy" || hasNeed("childgrowth")) kcal += 100;
   }
-  // Safe calorie floors: adult women at least 1200, adult men at least 1500.
-  const kcalFloor = m.age >= 15 ? (m.gender === "female" ? 1200 : 1500) : 800;
+  const kcalFloor = age >= 18 ? (female ? 1200 : 1500) : age < 1 ? 550 : 900;
   kcal = Math.max(kcalFloor, Math.round(kcal));
-  let proteinPerKg = m.age < 15 ? 1.2 : 1;
-  if (m.age >= 60 || hasNeed("elderly")) proteinPerKg = Math.max(proteinPerKg, 1.2);
-  if (hasNeed("childgrowth") && m.age < 18) proteinPerKg = Math.max(proteinPerKg, 1.4);
-  if (m.goal === "fatloss" || hasNeed("fatloss"))
-    proteinPerKg = Math.max(proteinPerKg, 1.6);
-  if (m.goal === "weightgain")
-    proteinPerKg = Math.max(proteinPerKg, 1.4);
-  // Gym / strength training: 1.6-2.2 g/kg is the usual range; we use 1.8,
-  // muscle-gain focus 2.0. A non-gym person stays near 1.0 g/kg.
-  if (hasNeed("gym") || hasNeed("athlete") || m.goal === "strength")
-    proteinPerKg = Math.max(proteinPerKg, 1.8);
-  if (hasNeed("muscle"))
-    proteinPerKg = Math.max(proteinPerKg, 2.0);
+  let proteinPerKg = age < 4 ? 1.2 : age < 10 ? 1.1 : age < 18 ? 1.15 : 1;
+  if (goal === "aging" || age >= 60 || hasNeed("elderly")) proteinPerKg = Math.max(proteinPerKg, 1.2);
+  if (goal === "fatloss") proteinPerKg = Math.max(proteinPerKg, 1.6);
+  if (goal === "weightgain") proteinPerKg = Math.max(proteinPerKg, 1.4);
+  if (goal === "athlete") proteinPerKg = Math.max(proteinPerKg, 1.8);
+  if (goal === "muscle") proteinPerKg = Math.max(proteinPerKg, hasNeed("muscle") ? 2 : 1.8);
+  if (hasNeed("gym") && age >= 18) proteinPerKg = Math.max(proteinPerKg, 1.6);
+  if (hasNeed("childgrowth") && age < 18) proteinPerKg = Math.max(proteinPerKg, 1.3);
   let protein = w * proteinPerKg;
-  if (m.gender === "female" && m.pregnancy !== "none" && m.age >= 15)
-    protein += 25;
-  if (hasNeed("pregnancy") && m.gender === "female" && m.pregnancy === "none" && m.age >= 15)
-    protein += 25;
-  if (m.gender === "female" && m.breastfeeding && m.age >= 15)
-    protein += 20;
+  if (pregnant) protein += m.pregnancy === "t1" ? 10 : 25;
+  else if (hasNeed("pregnancy") && female && age >= 18) protein += 25;
+  if (lactating) protein += (m.lactationStage === "12+") ? 15 : 20;
   const cond = m.conditions ?? [];
-  if ((cond.includes("kidney") || hasNeed("kidney")) && !(m.gender === "female" && m.pregnancy !== "none")) {
+  const kidney = cond.includes("kidney") || hasNeed("kidney");
+  if (kidney && !pregnant) {
     protein = Math.min(protein, w * 0.8);
     proteinPerKg = Math.min(proteinPerKg, 0.8);
   }
-  let calcium = m.age < 9 ? 700 : m.age < 19 ? 1300 : m.age >= 51 && m.gender === "female" ? 1200 : 1000;
-  if (hasNeed("elderly") || m.age >= 60) calcium = Math.max(calcium, 1200);
-  let iron = m.age < 15 ? 10 : m.gender === "female" && m.pregnancy !== "none" ? 27 : m.gender === "female" && m.age < 51 ? 18 : 8;
+  protein = Math.round(protein);
+  let calcium = age < 4 ? 700 : age < 9 ? 1000 : age < 19 ? 1300 :
+    age >= 51 && female ? 1200 : age >= 71 ? 1200 : 1000;
+  if (hasNeed("elderly") || age >= 60) calcium = Math.max(calcium, 1200);
+  let iron = age < 4 ? 7 : age < 9 ? 10 : age < 14 ? 8 :
+    pregnant ? 27 : female && age < 51 ? (age < 19 ? 15 : 18) : 8;
   if (cond.includes("anemia") || hasNeed("anemia")) iron += 5;
   let fibre = Math.round(kcal / 1000 * 14);
   if (cond.includes("diabetes") || hasNeed("diabetes")) fibre += 8;
-  const saltMaxG = (cond.includes("hypertension") || hasNeed("hypertension")) ? 3 : 5;
-  // Carbohydrate share: diabetes keeps carbs lower and fibre higher.
-  const carbShare = (cond.includes("diabetes") || hasNeed("diabetes")) ? 0.45 : (hasNeed("gym") || hasNeed("athlete")) ? 0.55 : 0.52;
-  const carbs = Math.round(kcal * carbShare / 4);
-  // Water: about 33 ml/kg, more for gym/athlete, cautious for kidney.
-  let waterMl = Math.round(w * 33);
+  const saltMaxG = (cond.includes("hypertension") || hasNeed("hypertension")) ? 3 : age < 10 ? 3 : 5;
+  const sodiumMax = Math.round(saltMaxG * 400);
+  const diabetes = cond.includes("diabetes") || hasNeed("diabetes");
+  const fatShare = diabetes ? 0.32 : goal === "weightgain" || goal === "pregnancy" || goal === "lactation" || age < 18 ? 0.3 :
+    goal === "fatloss" || goal === "aging" ? 0.27 : 0.25;
+  const fat = Math.round(kcal * fatShare / 9);
+  const carbs = Math.max(0,Math.round((kcal - protein * 4 - fat * 9) / 4));
+  const satFatMax = Math.round(kcal * 0.1 / 9);
+  let waterMl = age < 10 ? Math.round(w * 45) : Math.round(w * 33);
   if (hasNeed("gym")) waterMl += 500;
-  if (hasNeed("athlete")) waterMl += 750;
-  if (hasNeed("pregnancy") || (m.gender === "female" && m.pregnancy !== "none")) waterMl += 300;
-  if (m.gender === "female" && m.breastfeeding) waterMl += 700;
-  if (cond.includes("kidney") || hasNeed("kidney")) waterMl = Math.min(waterMl, 1800);
-  const waterGlasses = Math.max(4, Math.min(14, Math.round(waterMl / 250)));
-  const vitA = m.age < 4 ? 300 : m.age < 9 ? 400 : m.age < 14 ? 600 : m.gender === "female" && m.breastfeeding ? 1300 : m.gender === "female" && m.pregnancy !== "none" ? 770 : m.gender === "male" ? 900 : 700;
-  let vitC = m.age < 4 ? 15 : m.age < 9 ? 25 : m.age < 14 ? 45 : m.gender === "female" && m.breastfeeding ? 120 : m.gender === "female" && m.pregnancy !== "none" ? 85 : m.gender === "male" ? 90 : 75;
-  if ((m.conditions ?? []).includes("anemia") || hasNeed("anemia")) vitC += 40; // vitamin C helps iron absorption
-  const bmi = m.age >= 18 && m.heightCm > 0 && m.weightKg > 0 ? Math.round(m.weightKg / Math.pow(m.heightCm / 100, 2) * 10) / 10 : null;
-  return { kcal, protein: Math.round(protein), proteinPerKg: Math.round(proteinPerKg * 10) / 10, carbs, waterMl, waterGlasses, calcium, iron, fibre, vitA, vitC, bmi, saltMaxG };
+  if (goal === "athlete") waterMl += 750;
+  if (pregnant || hasNeed("pregnancy")) waterMl += 300;
+  if (lactating) waterMl += 700;
+  if (kidney) waterMl = Math.min(waterMl, 1800);
+  const waterGlasses = Math.max(3, Math.min(14, Math.round(waterMl / 250)));
+  const vitA = age < 4 ? 300 : age < 9 ? 400 : age < 14 ? 600 :
+    lactating ? 1300 : pregnant ? 770 : female ? 700 : 900;
+  let vitC = age < 4 ? 15 : age < 9 ? 25 : age < 14 ? 45 :
+    lactating ? 120 : pregnant ? 85 : female ? 75 : 90;
+  if (cond.includes("anemia") || hasNeed("anemia")) vitC += 40;
+  const zinc = age < 4 ? 3 : age < 9 ? 5 : age < 14 ? 8 : pregnant ? 11 : lactating ? 12 : female ? 8 : 11;
+  const magnesium = age < 4 ? 80 : age < 9 ? 130 : age < 14 ? 240 :
+    age < 19 ? (female ? 360 : 410) : pregnant ? 350 : female ? (age >= 31 ? 320 : 310) : (age >= 31 ? 420 : 400);
+  const potassium = age < 4 ? 2000 : age < 9 ? 2300 : age < 14 ? 2500 :
+    age < 19 ? 3000 : pregnant ? 2900 : lactating ? 2800 : female ? 2600 : 3400;
+  const folate = age < 4 ? 150 : age < 9 ? 200 : age < 14 ? 300 : pregnant ? 600 : lactating ? 500 : 400;
+  const vitB1 = age < 4 ? 0.5 : age < 9 ? 0.6 : age < 14 ? 0.9 : pregnant || lactating ? 1.4 : female ? 1.1 : 1.2;
+  const vitB2 = age < 4 ? 0.5 : age < 9 ? 0.6 : age < 14 ? 0.9 : pregnant ? 1.4 : lactating ? 1.6 : female ? 1.1 : 1.3;
+  const vitB12 = age < 4 ? 0.9 : age < 9 ? 1.2 : age < 14 ? 1.8 : pregnant ? 2.6 : lactating ? 2.8 : 2.4;
+  const vitD = age >= 71 ? 20 : 15;
+  return { kcal, protein, proteinPerKg: Math.round(proteinPerKg * 100) / 100,
+    carbs, fat, satFatMax, waterMl, waterGlasses, calcium, iron, fibre,
+    vitA, vitC, zinc, magnesium, potassium, sodiumMax, folate,
+    vitB1, vitB2, vitB12, vitD, bmi, bmr, pal, tdee, saltMaxG,
+    category:category.id, categoryBn:category.bn, categoryEn:category.en, goal };
 }
+// Standard adult reference for recipe gramsPerPerson. A member's base
+// portion follows their own calorie target; ingredient-specific factors
+// below then protect protein/calcium foods and restrain oil/sugar/rice
+// where the goal or condition requires it.
+var STANDARD_ADULT_KCAL = 2200;
 function portionFactor(m) {
-  if (m.age <= 3)
-    return 0.4;
-  if (m.age <= 6)
-    return 0.55;
-  if (m.age <= 9)
-    return 0.7;
-  if (m.age <= 12)
-    return 0.85;
-  if (m.age < 15)
-    return 0.95;
-  return 1;
+  if (!m) return 1;
+  const age = Math.max(0,Number(m.age)||0);
+  const targetKcal = memberTargets(m).kcal;
+  let f = targetKcal / STANDARD_ADULT_KCAL;
+  if (age < 1) f = Math.min(f, 0.3);
+  else if (age <= 3) f = Math.min(Math.max(f, 0.35), 0.6);
+  else if (age <= 6) f = Math.min(Math.max(f, 0.5), 0.75);
+  else if (age <= 9) f = Math.min(Math.max(f, 0.65), 0.9);
+  else if (age <= 12) f = Math.min(Math.max(f, 0.8), 1.05);
+  else if (age < 18) f = Math.min(Math.max(f, 0.9), 1.3);
+  else f = Math.min(Math.max(f, 0.65), 1.6);
+  return Math.round(f * 1000) / 1000;
+}
+function ingredientKind(food){
+  const f=typeof food==="string"?foodById(food):food;
+  if(!f)return"other";
+  if(["oil","mustard-oil","ghee"].includes(f.id))return"oil";
+  if(f.id==="salt")return"salt";
+  if(f.id==="sugar")return"sugar";
+  if(["milk","doi"].includes(f.id))return"dairy";
+  if(["rice","atta","maida","suji","muri","chira","potato","mishti-alu"].includes(f.id))return"grain";
+  if(["egg","chicken","beef","kolija","shrimp"].includes(f.id)||f.category==="fish"||f.category==="dal"||f.category==="pulse"||["soybean","peanut","til"].includes(f.id))return"protein";
+  if(f.category==="veg"||f.category==="leafy"||f.category==="fruit")return"produce";
+  return"other";
+}
+function memberIngredientFactor(m,food){
+  if(!m)return 1;
+  const f=typeof food==="string"?foodById(food):food;
+  const kind=ingredientKind(f);
+  const base=portionFactor(m);
+  const goal=memberGoal(m);
+  const needs=Array.isArray(m.needs)?m.needs:[];
+  const cond=Array.isArray(m.conditions)?m.conditions:[];
+  const age=Math.max(0,Number(m.age)||0);
+  let factor=base;
+  if(kind==="protein"){
+    const proteinTarget=memberTargets(m).protein;
+    factor=Math.max(base,Math.min(1.9,proteinTarget/70));
+    if(goal==="fatloss"||goal==="muscle"||goal==="athlete"||goal==="aging"||goal==="pregnancy"||goal==="lactation")factor*=1.05;
+    if(cond.includes("kidney")||needs.includes("kidney"))factor=Math.min(factor,base);
+  }else if(kind==="dairy"){
+    factor=Math.max(base,goal==="pregnancy"||goal==="lactation"||goal==="aging"||age<18?1:base);
+  }else if(kind==="produce"){
+    factor=Math.max(base,age>=10?0.9:base);
+    if(goal==="fatloss")factor*=1.1;
+  }else if(kind==="grain"){
+    if(goal==="fatloss")factor*=0.82;
+    if(cond.includes("diabetes")||needs.includes("diabetes"))factor*=0.85;
+    if(goal==="weightgain"||goal==="athlete")factor*=1.08;
+  }else if(kind==="oil"){
+    factor=Math.min(base,1.15);
+    if(goal==="fatloss"||cond.includes("hypertension")||needs.includes("hypertension"))factor*=0.8;
+    if(age<10)factor=Math.min(factor,0.65);
+  }else if(kind==="sugar"){
+    factor=Math.min(base,0.8);
+    if(goal==="fatloss"||cond.includes("diabetes")||needs.includes("diabetes"))factor*=0.5;
+    if(age<10)factor=Math.min(factor,0.5);
+  }else if(kind==="salt"){
+    factor=Math.min(base,1);
+    if(cond.includes("hypertension")||needs.includes("hypertension")||age<10)factor*=0.65;
+  }
+  return Math.round(Math.max(0.05,Math.min(2,factor))*1000)/1000;
 }
 var SEASON_MONTHS = {
   winter: [11, 12, 1, 2],
@@ -3105,12 +3291,11 @@ function ensureLibrary(){if(libraryBuilt)return;libraryBuilt=true;
  for(const r of LIBRARY_RECIPES)if(!seen.has(r.id))ALL_RECIPES.push(r);
  if(typeof recipeByIdMap!=="undefined")recipeByIdMap=null;
  if(typeof planCache!=="undefined")planCache={key:"",days:null}}
-var NUTRIENT_KEYS = ["kcal", "protein", "calcium", "iron", "fibre", "vitA", "vitC"];
-var emptyNutrients = () => ({ kcal: 0, protein: 0, calcium: 0, iron: 0, fibre: 0, vitA: 0, vitC: 0 });
-function foodNutrients(food) {
-  const v = vitaminsOf(food.id);
-  return { kcal: food.kcal, protein: food.protein, calcium: food.calcium, iron: food.iron, fibre: food.fibre, vitA: v.vitA, vitC: v.vitC };
-}
+var NUTRIENT_KEYS = ["kcal","protein","carbs","fat","satFat","fibre","calcium","iron","zinc","magnesium","potassium","sodium","vitA","vitC","vitB1","vitB2","vitB12","vitD","folate"];
+var CORE_NUTRIENT_KEYS = ["kcal", "protein", "calcium", "iron", "fibre", "vitA", "vitC"];
+var emptyNutrients = () => Object.fromEntries(NUTRIENT_KEYS.map(k=>[k,0]));
+var emptyCoverage = () => Object.fromEntries(NUTRIENT_KEYS.map(k=>[k,0]));
+function foodNutrients(food) { return foodProfile100(food); }
 function dailyCapGrams(food) {
   const caps = {
     rice: 240,
@@ -3173,105 +3358,6 @@ function dailyCapGrams(food) {
   if (food.category === "grain")
     return 150;
   return 100;
-}
-function allocateNutrition(opts) {
-  const factor = Math.max(1, opts.members.reduce((s, m) => s + portionFactor(m), 0));
-  const target = emptyNutrients();
-  for (const m of opts.members) {
-    const tg = memberTargets(m);
-    for (const k of NUTRIENT_KEYS)
-      target[k] += tg[k] / factor;
-  }
-  if (!opts.members.length)
-    Object.assign(target, { kcal: 2200, protein: 70, calcium: 1000, iron: 14, fibre: 30, vitA: 800, vitC: 80 });
-  const tier = budgetTier(opts.tierBudget ?? opts.budget, Math.max(1, opts.members.length)).id;
-  const oilId = opts.oilFoodId ?? "oil";
-  const OIL_IDS = ["oil", "mustard-oil", "olive-oil", "sunflower-oil"];
-  const pool = FOODS.filter((f) => !["spices", "ghee", "sugar", "salt", "maida"].includes(f.id) && (!OIL_IDS.includes(f.id) || f.id === oilId) && foodAllowed(f, opts.allergies, opts.dislikes, opts.diet) && foodInSeason(f) && (f.id === oilId || foodFitsTier(f.id, tier)));
-  const occasional = new Set(["maida", "muri", "chira", "suji", "khesari", "butor", "til", "soybean", "kolija", "peanut", "khejur", "narkel", "ghee", "sugar", "ilish", "boal", "pabda", "beef", "shrimp"]);
-  const groupOf = (f) => ["rice", "atta", "muri", "chira", "suji", "maida"].includes(f.id) ? "grain" : ["masoor", "mug", "butor", "khesari", "chola", "soybean", "peanut", "til"].includes(f.id) ? "pulse" : ["mola", "puti", "kachki"].includes(f.id) ? "smallfish" : ["greens", "palong", "datashak"].includes(f.id) ? "leafy" : f.category;
-  const groupCaps = { grain: 320, pulse: 110, smallfish: 90, leafy: 200, fruit: 240, veg: 420, protein: 320 };
-  const groupQty = new Map;
-  const weights = { kcal: 1, protein: 1.7, calcium: 1.7, iron: 1.5, fibre: 1.1, vitA: 1.2, vitC: 1.2 };
-  const qty = new Map;
-  const planned = emptyNutrients();
-  let spent = 0;
-  const pricePerGramMonthly = (f) => {
-    const perUnit = opts.priceOf(f);
-    const gramsPerUnit = gramsPerUnitFood(f);
-    return perUnit / gramsPerUnit * 30 * factor;
-  };
-  const stepFor = (f) => f.id === "milk" || f.id === "doi" ? 25 : ["til", "kolija", "peanut", "rosun", "ada", "kachamorich", "salt", "sugar", "ghee", ...OIL_IDS].includes(f.id) ? 5 : 10;
-  {
-    const oilFood = foodById(oilId);
-    if (foodAllowed(oilFood, opts.allergies, opts.dislikes, opts.diet) || oilId !== "oil") {
-      const want = 15;
-      const perGram = pricePerGramMonthly(oilFood);
-      const affordable = perGram > 0 ? Math.floor(opts.budget * 0.25 / perGram / 5) * 5 : want;
-      const grams = Math.max(0, Math.min(want, affordable));
-      if (grams > 0) {
-        qty.set(oilId, grams);
-        const n = foodNutrients(oilFood);
-        for (const k of NUTRIENT_KEYS)
-          planned[k] += n[k] * grams / 100;
-        spent += grams * perGram;
-      }
-    }
-  }
-  const met = () => NUTRIENT_KEYS.every((k) => planned[k] >= target[k] * 0.995);
-  for (let iter = 0;iter < 4000 && !met(); iter++) {
-    let best = null;
-    for (const f of pool) {
-      const have = qty.get(f.id) ?? 0;
-      const cap = dailyCapGrams(f);
-      if (have >= cap)
-        continue;
-      const gCap = groupCaps[groupOf(f)];
-      if (gCap !== undefined && (groupQty.get(groupOf(f)) ?? 0) >= gCap)
-        continue;
-      const step = Math.min(stepFor(f), cap - have, gCap !== undefined ? gCap - (groupQty.get(groupOf(f)) ?? 0) : Infinity);
-      const cost = step * pricePerGramMonthly(f);
-      if (spent + cost > opts.budget)
-        continue;
-      const n = foodNutrients(f);
-      let gain = 0;
-      for (const k of NUTRIENT_KEYS) {
-        const delta = n[k] * step / 100;
-        const gap = Math.max(0, target[k] - planned[k]);
-        gain += weights[k] * (Math.min(gap, delta) / target[k]);
-      }
-      const kcalOver = Math.max(0, planned.kcal + n.kcal * step / 100 - target.kcal * 1.03);
-      gain -= 1.1 * (kcalOver / target.kcal);
-      const overPenalty = { kcal: 0, protein: 0.3, calcium: 0.15, iron: 0.35, fibre: 0.05, vitA: 0.25, vitC: 0.1 };
-      for (const k of NUTRIENT_KEYS) {
-        if (planned[k] > target[k] * 1.3)
-          gain -= overPenalty[k] * (n[k] * step / 100 / target[k]);
-      }
-      if (gain <= 0)
-        continue;
-      const diversity = 1 + 2 * Math.pow(have / cap, 2);
-      const coreBoost = { egg: 1.4, milk: 1.15, banana: 1.2, potato: 1.2, mola: 1.15, masoor: 1.1 };
-      const score = gain / Math.max(0.01, cost) / diversity * (occasional.has(f.id) ? 0.55 : coreBoost[f.id] ?? 1);
-      if (!best || score > best.score)
-        best = { food: f, step, cost, score };
-    }
-    if (!best)
-      break;
-    qty.set(best.food.id, (qty.get(best.food.id) ?? 0) + best.step);
-    groupQty.set(groupOf(best.food), (groupQty.get(groupOf(best.food)) ?? 0) + best.step);
-    const n = foodNutrients(best.food);
-    for (const k of NUTRIENT_KEYS)
-      planned[k] += n[k] * best.step / 100;
-    spent += best.cost;
-  }
-  const items = [...qty.entries()].map(([id, gramsPerDay]) => {
-    const food = foodById(id);
-    return { food, gramsPerDay, monthlyCost: gramsPerDay * pricePerGramMonthly(food) };
-  }).sort((a, b) => b.monthlyCost - a.monthlyCost);
-  const pcts = emptyNutrients();
-  for (const k of NUTRIENT_KEYS)
-    pcts[k] = target[k] > 0 ? Math.round(planned[k] / target[k] * 100) : 0;
-  return { items, spent, planned, target, pcts, factor, allMet: met() };
 }
 function budgetTier(budget, familySize) {
   const perPerson = budget / Math.max(1, familySize);
@@ -3386,7 +3472,8 @@ function costPerNutrient(food, unitPrice, nutrient) {
   const per100 = nutrient === "protein" ? food.protein : nutrient === "calcium" ? food.calcium : nutrient === "iron" ? food.iron : nutrient === "zinc" ? food.zinc ?? 0 : food.fibre;
   if (per100 <= 0)
     return Infinity;
-  const target = nutrient === "protein" ? 10 : nutrient === "calcium" ? 100 : nutrient === "zinc" ? 3 : 5;
+  const target = nutrient === "protein" ? 10 : nutrient === "calcium" ? 100 : nutrient === "zinc" ? 3 :
+    nutrient === "potassium" ? 500 : nutrient === "folate" ? 100 : nutrient === "vitD" ? 5 : 5;
   return target / per100 * 100 * (unitPrice / gramsPerUnit);
 }
 var FIX_CANDIDATES = {
@@ -3396,7 +3483,17 @@ var FIX_CANDIDATES = {
   iron: ["kolija", "greens", "palong", "masoor", "egg", "mola", "soybean", "beef", "chola"],
   fibre: ["atta", "masoor", "chola", "greens", "peyara", "banana"],
   vitA: ["mola", "greens", "pumpkin", "carrot", "palong", "egg", "kolija"],
-  vitC: ["peyara", "lebu", "komla", "badhakopi", "tomato", "pepe", "korola"]
+  vitC: ["peyara", "lebu", "komla", "badhakopi", "tomato", "pepe", "korola"],
+  carbs: ["rice", "atta", "banana", "potato", "chira"],
+  fat: ["peanut", "til", "egg", "milk", "soybean"],
+  zinc: ["masoor", "chola", "egg", "beef", "til"],
+  magnesium: ["masoor", "mug", "greens", "banana", "peanut"],
+  potassium: ["banana", "masoor", "greens", "potato", "peyara"],
+  folate: ["masoor", "mug", "greens", "palong", "chola"],
+  vitB1: ["masoor", "atta", "peanut", "til"],
+  vitB2: ["milk", "doi", "egg", "greens"],
+  vitB12: ["egg", "milk", "mola", "chicken"],
+  vitD: ["mola", "egg", "ilish", "puti"]
 };
 function nutrientFixes(key, gapPerPerson, factor, allergies, dislikes, diet, priceOf, tier = 1) {
   if (gapPerPerson <= 0)
@@ -3408,7 +3505,7 @@ function nutrientFixes(key, gapPerPerson, factor, allergies, dislikes, diet, pri
     if (!foodAllowed(food, allergies, dislikes, diet) || !foodInSeason(food) || !foodFitsTier(food.id, tier))
       continue;
     const per100 = foodNutrients(food)[key];
-    if (per100 <= 0)
+    if (!(per100 > 0))
       continue;
     const wanted = Math.ceil(gapPerPerson / per100 * 100 / 5) * 5;
     // Never suggest an unrealistic daily amount (e.g. 400g egg): cap at the
@@ -3895,7 +3992,8 @@ function mergeState(p){const d=defaultState();const out=Object.assign(d,p||{});
  for(const m of [...out.members,...out.archivedMembers]){if(!m)continue;
   if(m.photo&&!/^data:image\/(jpeg|png|webp);base64,/.test(m.photo))m.photo="";
   // An unknown goal (old backup) must never crash the profile card.
-  if(!["strength","fatloss","weightgain","general","growth","balanced","energy"].includes(m.goal))m.goal="general";
+  if(!["strength","fatloss","weightgain","general","growth","balanced","energy","athlete","aging"].includes(m.goal))m.goal="general";
+  if(!["0-6","6-12","12+"].includes(m.lactationStage))m.lactationStage="0-6";
   if(!Array.isArray(m.needs))m.needs=[]}
  if(out.mode==="solo"&&out.members.length>1){
   const holder=out.members.find(m=>m.id===out.holderId)||out.members[0];
@@ -4115,7 +4213,7 @@ const emptyRecipeFor=slot=>({...EMPTY_RECIPE,slot});
 const memberDislikeNames=m=>(m.dislikes||[]).map(id=>foodById(id)).filter(Boolean).map(f=>langName(f));
 function dislikeWarnings(r){const ids=new Set(effectiveIngredients(r,oilFoodId()).map(i=>i.food));
  return S.members.map(m=>({member:m,foods:(m.dislikes||[]).filter(id=>ids.has(id)).map(id=>foodById(id)).filter(Boolean)})).filter(w=>w.foods.length)}
-const recipeAllowedFamily=r=>!!r&&!r.empty&&effectiveIngredients(r,oilFoodId()).every(i=>foodAllowed(foodById(i.food),familyAllergies(),familyExcludedFoods(),S.diet));
+const recipeAllowedFamily=r=>!!r&&!r.empty&&effectiveIngredients(r,oilFoodId()).every(i=>i.food==="spices"||foodAllowed(foodById(i.food),familyAllergies(),familyExcludedFoods(),S.diet));
 function dislikeBadgeHtml(r){const w=dislikeWarnings(r);if(!w.length)return "";
  return ' <span class="badge warn-badge">'+icon("warn",13)+" "+esc(w.map(x=>x.member.name+" "+t("অপছন্দ করেন","dislikes")+": "+x.foods.map(f=>langName(f)).join(", ")).join(" · "))+"</span>"}
 const priceOf=f=>{const p=S.prices[f.id];return p>0?p:f.refPrice};
@@ -4160,7 +4258,7 @@ function fetchDailyPrices(){
    if(!applyRemotePrices(data))return;
    try{localStorage.setItem(PRICE_CACHE_KEY,JSON.stringify(remotePrices))}catch(e){}
    if(JSON.stringify(remotePrices)===before)return; // same file, no repaint
-   try{planCache={key:"",days:null};planNutritionCache={key:"",val:null};allocationCache.clear()}catch(e){}
+   try{planCache={key:"",days:null};planNutritionCache={key:"",val:null};}catch(e){}
    const ae=document.activeElement;
    if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return; // never steal typing
    render()})
@@ -4202,7 +4300,7 @@ const spicePricePerGram=id=>{const own=S.prices["spice:"+id];if(own>0)return own
  const rem=remoteSpicePer100[id];return rem>0?rem/100:(SPICE_PRICE_PER_G[id]||0.6)};
 // Ginger/garlic paste and mustard oil live once, as foods (ada/rosun/mustard-oil),
 // not again as separate spice stock.
-const SPICE_FOOD_MAP={"ada-gura":"ada","rosun-bata":"rosun","sorshe-tel":"mustard-oil"};
+const SPICE_FOOD_MAP={ada:"ada",rosun:"rosun","ada-gura":"ada","rosun-bata":"rosun","sorshe-tel":"mustard-oil"};
 const budgetSet=()=>S.budget>=1000;
 // Internal planning fallback only, never shown as the user's budget.
 const effBudget=()=>budgetSet()?S.budget:(isSolo()?5000:10000);
@@ -4234,7 +4332,7 @@ function applyMode(v){
   if(S.members.length)S.holderId=S.members[0].id}
  S.mode=v;memberDraft=null;memberEditId=null;confirmDeleteMember=null;
  cravingResult=null;tipMemberId=null;dashboardId=null;
- planCache={key:"",days:null};planNutritionCache={key:"",val:null};allocationCache.clear();
+ planCache={key:"",days:null};planNutritionCache={key:"",val:null};
  return true}
 function modeCardsHtml(){
  const card=(v,ic,title,desc)=>'<button type="button" class="mode-card'+(S.mode===v?" on":"")+'" data-act="set-mode" data-v="'+v+'" aria-pressed="'+(S.mode===v)+'">'+
@@ -4246,15 +4344,8 @@ function modeCardsHtml(){
   card("family","family",t("পরিবারের জন্য","For my family"),
    t("সবার খাবার ও বাজার, প্রতিজনের বয়স, লক্ষ্য, অ্যালার্জি ও অপছন্দ অনুযায়ী পুরো পরিবারের হিসাব।","Everyone's food and bazaar, the whole family, by each person's age, goal, allergies and dislikes."))+"</div>"}
 const tierOf=(budget)=>budgetTier(budget==null?effBudget():budget,Math.max(1,S.members.length));
-const headFactor=()=>Math.max(1,S.members.reduce((a,m)=>a+portionFactor(m),0))+(S.guestDate===todayStr()?S.guests:0);
+const headFactor=()=>(S.members.length?S.members.reduce((a,m)=>a+portionFactor(m),0):1)+(S.guestDate===todayStr()?S.guests:0);
 const guestsToday=()=>S.guestDate===todayStr()?S.guests:0;
-const allocationCache=new Map();
-function allocation(budget){
- const key=JSON.stringify([budget,S.members.map(m=>[m.age,m.gender,m.weightKg,m.heightCm,m.activity,m.goal,m.pregnancy,m.breastfeeding,m.conditions,m.needs]),familyAllergies(),familyExcludedFoods(),S.diet,S.prices,oilFoodId()]);
- if(allocationCache.has(key))return allocationCache.get(key);
- const out=allocateNutrition({members:S.members,allergies:familyAllergies(),dislikes:familyExcludedFoods(),diet:S.diet,budget:budget,priceOf:priceOf,oilFoodId:oilFoodId()});
- if(allocationCache.size>60)allocationCache.clear();
- allocationCache.set(key,out);return out}
 const gramsToUnit=(f,g)=>g/gramsPerUnitFood(f);
 const unitLabel=f=>f.unit==="kg"?t("কেজি","kg"):f.unit==="litre"?t("লিটার","litre"):t("টি","pc");
 const trimNum=v=>bnNum(String(Math.round(v*100)/100));
@@ -4293,6 +4384,116 @@ function buyPack(f){const cat=categoryOfFoodId(f.id);const id=f.id;
 const buyGramsPractical=(f,grams)=>{if(!f||!(grams>0))return 0;const p=buyPack(f);
  return Math.max(p.min,Math.ceil(grams/p.step-1e-9)*p.step)};
 const buyGramsWhole=buyGramsPractical;
+// ---- Single ingredient aggregation engine ----
+// Every quantity that leaves this section carries its level explicitly:
+// edibleGrams (raw edible need), needGrams (as-bought purchase need),
+// stockGrams, missingGrams, buyGrams (practical pack) and leftoverGrams.
+// Daily, weekly and monthly lists are sums of the same planned recipe
+// ingredients; there is no separate monthly estimate to drift from recipes.
+function purchasePlanFor(food,needPurchaseGrams,stockGrams,editedBuyGrams){
+  const need=Math.max(0,Number(needPurchaseGrams)||0);
+  const stock=Math.max(0,Number(stockGrams)||0);
+  const missing=Math.max(0,need-stock);
+  const pack=food?buyPack(food):{min:50,step:50};
+  const buy=editedBuyGrams==null
+    ? (missing>0?Math.max(pack.min,Math.ceil(missing/pack.step-1e-9)*pack.step):0)
+    : Math.max(0,Number(editedBuyGrams)||0);
+  return{needGrams:need,stockGrams:stock,missingGrams:missing,buyGrams:buy,
+    leftoverGrams:Math.max(0,stock+buy-need),shortageGrams:Math.max(0,need-stock-buy),
+    packMin:pack.min,packStep:pack.step};
+}
+function memberSignature(members){
+  return (members||[]).map(m=>[m.id,m.age,m.gender,m.weightKg,m.heightCm,m.activity,m.goal,
+    m.pregnancy,m.breastfeeding,m.lactationStage,(m.needs||[]).join(","),(m.conditions||[]).join(",")].join(":")).join("|");
+}
+function aggregateRecipeIngredients(entries,opts){
+  opts=opts||{};
+  const members=opts.members===undefined?S.members:opts.members;
+  const guests=Math.max(0,Number(opts.guests)||0);
+  const portions=[];
+  if(members&&members.length)members.forEach(m=>portions.push({member:m}));
+  else if(opts.standard!==false&&!guests)portions.push({standard:true});
+  for(let i=0;i<guests;i++)portions.push({guest:true});
+  const excluded=new Set(opts.excluded||[]);
+  const map=new Map();
+  const add=(foodId,edibleGrams,standardGrams,spiceId)=>{
+    if(!(edibleGrams>0)||excluded.has(foodId))return;
+    const key=spiceId?"spice:"+spiceId:foodId;
+    let item=map.get(key);
+    if(!item){
+      const food=spiceId
+        ?{id:key,bn:spiceById(spiceId).bn,en:spiceById(spiceId).en,icon:"spice",unit:"kg",category:"spice",refPrice:600}
+        :foodById(foodId);
+      if(!food)return;
+      item={food,spiceId:spiceId||null,edibleGrams:0,standardEdibleGrams:0,needGrams:0,cookedGrams:0,isSpice:!!spiceId};
+      map.set(key,item);
+    }
+    item.edibleGrams+=edibleGrams;
+    item.standardEdibleGrams+=standardGrams||0;
+  };
+  for(const entry of entries||[]){
+    const r=entry&&entry.recipe?entry.recipe:entry;
+    if(!r||r.empty)continue;
+    const meals=entry&&entry.meals!=null?entry.meals:(opts.meals!=null?opts.meals:mealMult(r));
+    for(const ing of effectiveIngredients(r,opts.oilFoodId||oilFoodId())){
+      if(ing.food==="spices")continue; // named spice lines below are the real count
+      const food=foodById(ing.food);
+      let factor=0;
+      for(const p of portions){
+        if(p.member)factor+=ing.food==="spices"?portionFactor(p.member):memberIngredientFactor(p.member,food);
+        else factor+=1;
+      }
+      add(ing.food,ing.gramsPerPerson*meals*factor,ing.gramsPerPerson*meals);
+    }
+    // Named spices: profiles are written for a 4-person batch, so one
+    // standard portion is tsp x 5g / 4. Ginger/garlic merge into the ada/
+    // rosun food rows; dry spices stay as their own purchasable rows.
+    let baseFactor=0;
+    for(const p of portions)baseFactor+=p.member?portionFactor(p.member):1;
+    for(const sp of recipeSpices(r)){
+      const gramsPerStandard=sp.tsp*5/4;
+      const mapped=SPICE_FOOD_MAP[sp.spice];
+      if(mapped)add(mapped,gramsPerStandard*meals*baseFactor,gramsPerStandard*meals);
+      else add("spice:"+sp.spice,gramsPerStandard*meals*baseFactor,gramsPerStandard*meals,sp.spice);
+    }
+  }
+  const items=[...map.values()].map(item=>{
+    item.needGrams=item.isSpice?item.edibleGrams:purchaseGramsForEdible(item.food,item.edibleGrams);
+    item.cookedGrams=item.isSpice?item.edibleGrams:cookedGramsForEdible(item.food,item.edibleGrams);
+    return item;
+  });
+  return{items,byId:new Map(items.map(i=>[i.food.id,i])),portions:portions.length};
+}
+function mergeAggregateItems(base,extra){
+  const map=new Map((base||[]).map(i=>[i.food.id,Object.assign({},i)]));
+  for(const item of extra||[]){
+    const cur=map.get(item.food.id);
+    if(!cur){map.set(item.food.id,Object.assign({},item));continue}
+    cur.edibleGrams+=item.edibleGrams;
+    cur.standardEdibleGrams+=item.standardEdibleGrams||0;
+    cur.needGrams=cur.isSpice?cur.edibleGrams:purchaseGramsForEdible(cur.food,cur.edibleGrams);
+    cur.cookedGrams=cur.isSpice?cur.edibleGrams:cookedGramsForEdible(cur.food,cur.edibleGrams);
+  }
+  return[...map.values()];
+}
+function aggregatePlanDays(days,opts){
+  opts=opts||{};
+  const entries=[];
+  for(const day of days||[]){
+    entries.push({recipe:day.breakfast,meals:1},{recipe:day.main,meals:2},{recipe:day.snack,meals:1});
+  }
+  let items=aggregateRecipeIngredients(entries,opts).items;
+  if(opts.guests>0){
+    const guestItems=aggregateRecipeIngredients(todayRecipes(),{members:[],guests:opts.guests,standard:false,excluded:opts.excluded}).items;
+    items=mergeAggregateItems(items,guestItems);
+  }
+  return items;
+}
+function ingredientCost(item,grams){
+  if(!item||!(grams>0))return 0;
+  if(item.isSpice)return grams*(item.spiceId?spicePricePerGram(item.spiceId):0.6);
+  return grams/gramsPerUnitFood(item.food)*priceOf(item.food);
+}
 const buySpiceGrams=grams=>grams>0?Math.max(50,Math.ceil(grams/50-1e-9)*50):0;
 const qtyLabelBuy=(f,grams)=>qtyLabel(f,buyGramsPractical(f,grams));
 let recipeByIdMap=null;function recipeById(id){
@@ -4492,7 +4693,7 @@ const hashStr=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const planPoolCache=new Map();
 function planPool(slot,month,offset){ensureLibrary();const tier=tierOf().id;
- const poolKey=[slot,month,tier,fastingMode(),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,(offset||0)<2,oilFoodId(),hasCondition("diabetes"),hasCondition("anemia"),hasCondition("kidney"),JSON.stringify(S.members.map(m=>m.needs||[])),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{}),S.favs.join(",")].join("|");
+ const poolKey=[slot,month,tier,fastingMode(),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,(offset||0)<2,oilFoodId(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.dislikes,m.conditions])),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{}),S.favs.join(",")].join("|");
  if(planPoolCache.has(poolKey))return planPoolCache.get(poolKey);
  const perishable=["fish","chicken","beef","shrimp"];
  const ok=r=>r.slot===slot&&!r.special&&recipeFitsFasting(r,slot)&&recipeAllowedFamily(r)&&
@@ -4507,7 +4708,8 @@ function planPool(slot,month,offset){ensureLibrary();const tier=tierOf().id;
   if(hasCondition("anemia")&&ids.some(id=>["greens","palong","mola","masoor","peyara","lebu","komla"].includes(id)))b+=2;
   if(hasCondition("kidney")&&ids.some(id=>["beef","shrimp"].includes(id)))b-=2;
   return b};
- const sorted=pool.slice().sort((a,b)=>((boost(b)+recipePrefScore(b))-(boost(a)+recipePrefScore(a)))||(hashStr(a.id+slot)-hashStr(b.id+slot)));
+ const scores=new Map(pool.map(r=>[r.id,boost(r)+recipePrefScore(r)]));
+ const sorted=pool.slice().sort((a,b)=>(scores.get(b.id)-scores.get(a.id))||(hashStr(a.id+slot)-hashStr(b.id+slot)));
  if(planPoolCache.size>200)planPoolCache.clear();
  planPoolCache.set(poolKey,sorted);return sorted}
 function primaryFood(r){const p=r.ingredients.find(i=>["fish","meat","eggdairy"].includes(categoryOfFoodId(i.food)));return p?p.food:(r.ingredients[0]||{}).food||""}
@@ -4580,7 +4782,7 @@ function specialPlanInfo(budget){
  const recipes=specialRecipesFor(allowance,chosen.length);
  const days=chosen.map((f,i)=>({offset:f.offset,date:f.date,recipe:recipes[i]||null})).filter(x=>x.recipe);
  const factor=typeof familyFactor==="function"?familyFactor():Math.max(1,S.members.length);
- const costs=days.map(x=>recipeCost(x.recipe,factor));
+ const costs=days.map(x=>recipeCost(x.recipe,{members:S.members}));
  const reserve=costs.reduce((a,b)=>a+b,0);
  return{allowance,fridays:fridays.length,days,count:days.length,
   perSpecial:days.length?reserve/days.length:0,reserve,
@@ -4602,13 +4804,13 @@ function specialCardHtml(){
  else h+='<div class="amber-box mt">'+t("স্পেশাল মেনু মেলেনি, সেটিংস বদলান।","No special menu matches, change settings.")+"</div>";
  if(info.days.length>1)h+='<ul class="list">'+info.days.map(x=>'<li><div class="ic">'+icon("calendar",20)+'</div><div class="grow"><b>'+
    (S.lang==="bn"?WEEKDAY_BN[5]:"Friday")+" "+bnNum(x.date.getDate())+" "+(S.lang==="bn"?MONTH_BN[x.date.getMonth()]:x.date.toLocaleDateString("en",{month:"short"}))+
-   '</b><div class="sub">'+esc(langName(x.recipe))+" · "+money(recipeCost(x.recipe,familyFactor()))+"</div></div></li>").join("")+"</ul>";
+   '</b><div class="sub">'+esc(langName(x.recipe))+" · "+money(recipeCost(x.recipe,{members:S.members}))+"</div></div></li>").join("")+"</ul>";
  h+='<button class="btn secondary block" data-act="open-plan">'+icon("calendar",19)+t("30 দিনের প্ল্যান","30-day plan")+"</button></div>";
  return h}
 
 function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date)+"|"+(S.picks&&S.picks.main);
  if(!planKeyDirty&&planKeyCheap===cheap&&planCache.days)return planCache.days;
- const key=[todayStr(),S.budget,fastingMode(),JSON.stringify(S.members.map(m=>[m.age,m.gender,m.pregnancy,m.conditions,m.allergies,m.dislikes])),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,JSON.stringify(S.picks),JSON.stringify(S.prices),oilFoodId(),JSON.stringify(S.planOverrides||{}),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{})].join("|");
+ const key=[todayStr(),S.budget,fastingMode(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.dislikes])),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,JSON.stringify(S.picks),JSON.stringify(S.prices),oilFoodId(),JSON.stringify(S.planOverrides||{}),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{})].join("|");
  planKeyDirty=false;planKeyCheap=cheap;
  if(planCache.key===key&&planCache.days)return planCache.days;
  const days=[];const recent={breakfast:[],main:[],snack:[]};const lastPrimary={};
@@ -4617,8 +4819,8 @@ function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date
  // Budget guard: the running plan cost must stay near budget/30 per day.
  // An expensive day (egg/fish/special) is allowed only when cheaper days
  // around it balance it, the plan can no longer cost double the budget.
- const dailyBudget=effBudget()/30,famF=familyFactor();
- const costOf=r=>r&&!r.empty?recipeCost(r,famF):0;
+ const dailyBudget=effBudget()/30;
+ const costOf=r=>r&&!r.empty?recipeCost(r,{members:S.members}):0;
  let spentPlan=0;
  for(let d=0;d<30;d++){const date=new Date();date.setDate(date.getDate()+d);const month=date.getMonth()+1;const absDay=dayNum()+d;const day={date,offset:d,special:!!specialByOffset[d]};
   for(const slot of["breakfast","main","snack"]){
@@ -4854,7 +5056,14 @@ function mealAlternatives(def){
  let pool=allowedPool(def.slot).filter(r=>r.id!==cur.id&&!recent.has(r.id));
  if(pool.length<3)pool=allowedPool(def.slot).filter(r=>r.id!==cur.id);
  const curCost=cur.empty?0:recipeCostPerPersonMeal(cur);
- pool=[...pool].sort((a,b)=>Math.abs(recipeCostPerPersonMeal(a)-curCost)-Math.abs(recipeCostPerPersonMeal(b)-curCost));
+ const curN=cur.empty?{kcal:0,protein:0,fibre:0}:recipeNutrients(cur);
+ const subScore=r=>{const n=recipeNutrients(r);
+  return Math.abs(recipeCostPerPersonMeal(r)-curCost)*2
+   +Math.abs(n.kcal-curN.kcal)/25
+   +Math.max(0,curN.protein-n.protein)*3
+   +Math.max(0,curN.fibre-n.fibre)*4
+   -needsRecipeScore(r)*8};
+ pool=[...pool].sort((a,b)=>subScore(a)-subScore(b));
  if(pool.length>4){const start=(dayNum()+def.key.length)%Math.max(1,pool.length-3);pool=pool.slice(start,start+4)}
  return pool.slice(0,4)}
 function mealEatenTotals(){
@@ -4889,7 +5098,7 @@ function mealFlowHtml(){
  const r=def.recipe;const mult=mealMult(r);
  const n=r.empty?{kcal:0,protein:0}:recipeNutrients(r);
  const perKcal=Math.round(n.kcal/mult),perProtein=Math.round(n.protein/mult);
- const famCost=r.empty?0:recipeCost(r,headFactor())/mult;
+ const famCost=r.empty?0:recipeCost(r,{members:S.members,guests:guestsToday(),meals:1});
  if(flow.step==="ask"){
   return head+'<div class="card">'+
    '<p class="sub">'+esc(fmtMealTime(def.h,def.m))+" · "+t("সাজেশন: ","Suggested: ")+"<b>"+esc(langName(r))+"</b></p>"+
@@ -4927,7 +5136,7 @@ function mealFlowHtml(){
    (def.slot==="main"?t(" (দুপুর+রাত একসাথে বদলাবে)"," (lunch+dinner change together)"):"")+"</p>"+
    (alts.length?alts.map(a=>{const an=recipeNutrients(a),am=mealMult(a);
      return '<button class="swap-row" data-act="meal-swap-pick" data-v="'+def.key+"|"+a.id+'"><span class="ic">'+icon(dishIcon(a),22)+'</span><span class="grow"><b>'+esc(langName(a))+"</b>"+
-     '<span class="sub">'+t("জনপ্রতি প্রায় ","about ")+bnNum(Math.round(an.kcal/am))+" kcal · "+t("প্রোটিন ","protein ")+bnNum(Math.round(an.protein/am))+"g · "+costAboutLabel()+money(recipeCost(a,headFactor())/am)+" · "+bnNum(a.prepMin+a.cookMin)+" "+t("মিনিট","min")+"</span></span>"+icon("chevron",18)+"</button>"}).join("")
+     '<span class="sub">'+t("জনপ্রতি প্রায় ","about ")+bnNum(Math.round(an.kcal/am))+" kcal · "+t("প্রোটিন ","protein ")+bnNum(Math.round(an.protein/am))+"g · "+costAboutLabel()+money(recipeCost(a,{members:S.members,guests:guestsToday(),meals:1}))+" · "+bnNum(a.prepMin+a.cookMin)+" "+t("মিনিট","min")+"</span></span>"+icon("chevron",18)+"</button>"}).join("")
     :'<div class="amber-box">'+t("কোনো রেসিপি মেলেনি, সেটিংস বদলান।","No recipe matches, change settings.")+"</div>")+
    '<div class="skip-row"><button class="btn ghost" data-act="meal-no" data-v="'+def.key+'">'+t("পেছনে যান","Go back")+"</button></div></div>"}
  return head}
@@ -5243,31 +5452,69 @@ function renderPlan(limit,embedded){const days=plan30().slice(0,limit||30);const
 
 // Spice profiles are for a 4-person batch; scale linearly with servings.
 const scaledSpiceTsp=(tsp,factor)=>Math.max(0.25,Math.round(tsp*factor/4*4)/4);
-const familyFactor=()=>Math.max(1,S.members.reduce((a,m)=>a+portionFactor(m),0));
+const familyFactor=()=>S.members.length?S.members.reduce((a,m)=>a+portionFactor(m),0):1;
 function stockGrams(foodId){return S.pantry.filter(x=>x.foodId===foodId).reduce((a,x)=>a+x.grams,0)}
-function todayNeeds(){const factor=headFactor();const need=new Map();
- const excluded=new Set(familyExcludedFoods());
- for(const r of todayRecipes()){const f=factor*mealMult(r);
-  for(const i of effectiveIngredients(r,oilFoodId())){if(i.food==="spices"||excluded.has(i.food))continue;need.set(i.food,(need.get(i.food)||0)+i.gramsPerPerson*f)}
-  // Ginger/garlic paste + mustard oil counted once, as foods.
-  for(const sp of recipeSpices(r)){const foodId=SPICE_FOOD_MAP[sp.spice];if(!foodId||excluded.has(foodId))continue;
-   need.set(foodId,(need.get(foodId)||0)+scaledSpiceTsp(sp.tsp,f)*5)}}
- return [...need.entries()].map(([id,needGrams])=>{const food=foodById(id);if(!food)return null;
-  const legacy=Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===id).reduce((a,k)=>a+stockGrams("spice:"+k),0);
-  const stock=stockGrams(id)+legacy;const missing=Math.max(0,needGrams-stock);
-  return{food,needGrams,stockGrams:stock,missingGrams:missing,status:missing<=1?"have":stock>1?"low":"buy"}})
-  .filter(Boolean)
-  .sort((a,b)=>(a.status==="have"?1:0)-(b.status==="have"?1:0)||b.missingGrams-a.missingGrams)}
-function todaySpiceNeeds(){const factor=headFactor();const need=new Map();
- for(const r of todayRecipes())for(const sp of recipeSpices(r)){if(SPICE_FOOD_MAP[sp.spice])continue;
-  need.set(sp.spice,(need.get(sp.spice)||0)+scaledSpiceTsp(sp.tsp,factor*mealMult(r)))}
- return [...need.entries()].map(([spiceId,needTsp])=>{const needGrams=needTsp*5;const stock=stockGrams("spice:"+spiceId);const missing=Math.max(0,needGrams-stock);
-  return{spiceId,needTsp,needGrams,stockGrams:stock,missingGrams:missing,status:missing<=1?"have":stock>1?"low":"buy",
-   cost:missing*spicePricePerGram(spiceId)}})}
-function recipeNutrients(r){const n={kcal:0,protein:0,calcium:0,iron:0,fibre:0,vitA:0,vitC:0};if(!r||r.empty)return n;
- const mult=mealMult(r);
- for(const i of effectiveIngredients(r,oilFoodId())){if(i.food==="spices")continue;const f=foodById(i.food);if(!f)continue;const k=i.gramsPerPerson*mult/100,v=vitaminsOf(i.food);
- n.kcal+=f.kcal*k;n.protein+=f.protein*k;n.calcium+=f.calcium*k;n.iron+=f.iron*k;n.fibre+=f.fibre*k;n.vitA+=v.vitA*k;n.vitC+=v.vitC*k}return n}
+function stockForItem(item){
+  if(item.isSpice)return stockGrams("spice:"+item.spiceId);
+  const legacy=Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===item.food.id)
+    .reduce((a,k)=>a+stockGrams("spice:"+k),0);
+  return stockGrams(item.food.id)+legacy;
+}
+function todayAggregate(){
+  return aggregateRecipeIngredients(todayRecipes(),{
+    members:S.members,guests:guestsToday(),excluded:familyExcludedFoods()}).items;
+}
+function todayNeeds(){
+  return todayAggregate().filter(i=>!i.isSpice).map(item=>{
+    const stock=stockForItem(item);
+    const plan=purchasePlanFor(item.food,item.needGrams,stock);
+    return Object.assign({},item,plan,{stockGrams:stock,stock,
+      status:plan.missingGrams<=1?"have":stock>1?"low":"buy",
+      cost:ingredientCost(item,plan.buyGrams),needCost:ingredientCost(item,item.needGrams)});
+  }).sort((a,b)=>(a.status==="have"?1:0)-(b.status==="have"?1:0)||b.missingGrams-a.missingGrams);
+}
+function todaySpiceNeeds(){
+  return todayAggregate().filter(i=>i.isSpice).map(item=>{
+    const stock=stockForItem(item);
+    const missing=Math.max(0,item.needGrams-stock);
+    const buyGrams=buySpiceGrams(missing);
+    return{spiceId:item.spiceId,food:item.food,edibleGrams:item.edibleGrams,
+      needTsp:item.needGrams/5,needGrams:item.needGrams,stockGrams:stock,stock,
+      missingGrams:missing,buyGrams,leftoverGrams:Math.max(0,stock+buyGrams-item.needGrams),
+      status:missing<=1?"have":stock>1?"low":"buy",
+      cost:buyGrams*spicePricePerGram(item.spiceId),
+      needCost:item.needGrams*spicePricePerGram(item.spiceId)};
+  });
+}
+function recipeNutrients(r,memberOrOpts){
+  const n=emptyNutrients();const coverage=emptyCoverage();let totalGrams=0;
+  if(!r||r.empty)return Object.assign(n,{coverage,totalGrams});
+  const opts=memberOrOpts&&memberOrOpts.age!=null?{member:memberOrOpts}:(memberOrOpts||{});
+  const meals=opts.meals!=null?opts.meals:mealMult(r);
+  const addFood=(food,edibleGrams)=>{
+    if(!food||!(edibleGrams>0))return;
+    const profile=foodProfile100(food),cov=nutrientCoverageOfFood(food);
+    totalGrams+=edibleGrams;
+    for(const k of NUTRIENT_KEYS){
+      if(profile[k]!=null)n[k]+=profile[k]*edibleGrams/100*nutrientRetention(r,k);
+      coverage[k]+=cov[k]*edibleGrams;
+    }
+  };
+  for(const ing of effectiveIngredients(r,oilFoodId())){
+    if(ing.food==="spices")continue;
+    const food=foodById(ing.food);if(!food)continue;
+    const factor=opts.member?memberIngredientFactor(opts.member,food):1;
+    addFood(food,ing.gramsPerPerson*meals*factor);
+  }
+  const baseFactor=opts.member?portionFactor(opts.member):1;
+  for(const sp of recipeSpices(r)){
+    const mapped=SPICE_FOOD_MAP[sp.spice];
+    if(mapped)addFood(foodById(mapped),sp.tsp*5/4*meals*baseFactor);
+    else totalGrams+=sp.tsp*5/4*meals*baseFactor;
+  }
+  for(const k of NUTRIENT_KEYS)coverage[k]=totalGrams>0?coverage[k]/totalGrams:0;
+  return Object.assign(n,{coverage,totalGrams});
+}
 // ---- Full nutrition info: tap any dish or food ----
 // Extra nutrients per 100g: [carbs g, fat g, zinc mg, magnesium mg, copper mg, sodium mg]
 // Approximate reference values in the range of USDA / INFS food tables.
@@ -5300,10 +5547,83 @@ const ANIMAL_IDS=new Set(["egg","milk","doi","chicken","beef","kolija","shrimp",
 const HEME_IDS=new Set(["beef","chicken","kolija","mola","tilapia","rui","ilish","pangas","koi","shing","pabda","tengra","puti","kachki","chapila","boal","shrimp"]);
 const SMALL_FISH=new Set(["mola","puti","kachki","tengra","chapila"]);
 const SERVING_G={egg:50,banana:120,lebu:60,anaras:150,narkel:50,milk:200,doi:100,oil:10,"mustard-oil":10,"olive-oil":10,"sunflower-oil":10,ghee:5,salt:1,sugar:10,til:15,peanut:30,spices:5,ada:10,rosun:10,kachamorich:10,dhonepata:20};
-function foodProfile100(f){const e=EXTRA_NUT[f.id]||EXTRA_NUT_CAT[f.category]||EXTRA_NUT_CAT.other;const v=vitaminsOf(f.id);
- return{kcal:f.kcal,carbs:e[0],protein:f.protein,fat:e[1],fibre:f.fibre,calcium:f.calcium,iron:f.iron,zinc:f.zinc||e[2],magnesium:e[3],copper:e[4],vitA:v.vitA,vitC:v.vitC,sodium:e[5]}}
-function scaleProfile(p,k){const o={};for(const key in p)o[key]=p[key]*k;return o}
-function addProfile(a,b){for(const key in b)a[key]=(a[key]||0)+b[key];return a}
+// Extra nutrients per 100g raw edible food:
+// [satFat g, potassium mg, folate mcg, B1 mg, B2 mg, B12 mcg, vitamin D mcg]
+// Approximate reference values in the range of Bangladesh/INFS/USDA tables.
+// A missing row falls back to a category estimate and is reported through
+// coverage as incomplete data, never as an exact zero.
+const EXTRA_NUT2={
+rice:[.1,115,8,.07,.03,0,0],atta:[.3,363,44,.5,.17,0,0],maida:[.2,107,26,.12,.04,0,0],
+suji:[.2,186,84,.29,.09,0,0],muri:[.1,115,8,.07,.03,0,0],chira:[.1,115,8,.07,.03,0,0],
+masoor:[.1,677,479,.87,.21,0,0],mug:[.2,1246,625,.62,.23,0,0],butor:[.6,875,557,.48,.21,0,0],
+khesari:[.3,900,400,.5,.2,0,0],chola:[.6,718,557,.48,.21,0,0],soybean:[2.9,1797,375,.87,.87,0,0],
+egg:[3.3,138,47,.04,.46,1.1,2.2],milk:[1.9,132,5,.04,.18,.5,.1],doi:[1.9,141,7,.04,.18,.4,0],
+chicken:[.9,256,4,.07,.16,.3,.2],beef:[6,318,6,.05,.18,2.6,.1],kolija:[1.5,313,290,.2,1.8,60,1],
+shrimp:[.3,259,3,.01,.03,1.1,.1],mola:[.5,300,10,.05,.1,3,5],puti:[.5,300,10,.05,.1,2.5,4],
+kachki:[.4,290,10,.05,.1,2.5,4],tilapia:[.5,302,0,.03,.06,1.6,3],rui:[.5,320,5,.05,.08,2,4],
+ilish:[3,320,5,.05,.08,3,10],pangas:[1,300,5,.04,.07,1,2],koi:[1,300,5,.05,.08,2,4],
+shing:[.6,300,5,.05,.08,2,4],pabda:[.8,300,5,.05,.08,2,4],tengra:[1,300,5,.05,.08,2,4],
+chapila:[1.5,320,5,.05,.08,3,6],boal:[1.2,320,5,.05,.08,2,4],
+oil:[16,0,0,0,0,0,0],"mustard-oil":[11,0,0,0,0,0,0],"olive-oil":[14,0,0,0,0,0,0],
+"sunflower-oil":[10,0,0,0,0,0,0],ghee:[62,0,0,0,0,0,1],
+greens:[.1,558,194,.11,.19,0,0],palong:[.1,558,194,.11,.19,0,0],datashak:[.1,400,120,.08,.15,0,0],
+pumpkin:[.1,340,16,.05,.11,0,0],carrot:[.1,320,19,.07,.06,0,0],tomato:[0,237,15,.04,.02,0,0],
+banana:[.1,358,20,.03,.07,0,0],potato:[0,421,15,.08,.03,0,0],onion:[0,146,19,.05,.03,0,0],
+peanut:[6.8,705,240,.65,.13,0,0],til:[7,468,97,1.6,.25,0,0],sugar:[0,2,0,0,0,0,0],
+salt:[0,8,0,0,0,0,0],narkel:[29,356,26,.07,.02,0,0],ada:[.2,415,11,.03,.03,0,0],
+rosun:[.1,401,3,.2,.11,0,0],kachamorich:[0,322,23,.05,.09,0,0],
+komla:[0,181,30,.09,.04,0,0],peyara:[.1,417,49,.07,.04,0,0],aam:[.1,168,43,.03,.06,0,0],
+kathal:[.1,448,24,.11,.11,0,0],lichu:[.1,171,14,.01,.07,0,0],tormuj:[0,112,3,.03,.02,0,0],
+anaras:[0,109,18,.08,.03,0,0],jam:[0,79,3,.02,.01,0,0],khejur:[0,696,19,.05,.06,0,0],
+lebu:[0,138,11,.04,.02,0,0],pepe:[0,182,37,.02,.03,0,0],"paka-pepe":[0,182,37,.02,.03,0,0],
+fulkopi:[0,299,57,.05,.06,0,0],badhakopi:[0,170,43,.06,.04,0,0],shim:[0,209,33,.05,.06,0,0],
+mula:[0,233,25,.01,.02,0,0],motorshuti:[.1,244,65,.27,.13,0,0],shalgom:[0,191,15,.04,.03,0,0],
+dhonepata:[0,521,62,.07,.16,0,0],korola:[0,296,72,.07,.09,0,0],lau:[0,150,6,.03,.02,0,0],
+kochu:[0,591,22,.11,.03,0,0],borboti:[0,240,62,.07,.11,0,0],sajne:[.1,461,44,.05,.07,0,0],
+begun:[0,229,22,.04,.04,0,0],shosha:[0,147,7,.03,.03,0,0]};
+const EXTRA_NUT2_CAT={
+grain:[.2,250,30,.3,.08,0,0],pulse:[.4,800,450,.6,.2,0,0],protein:[2,300,8,.06,.12,2,3],
+fish:[.8,310,6,.05,.08,2,4],veg:[0,260,35,.05,.05,0,0],leafy:[.1,500,160,.1,.17,0,0],
+fruit:[0,220,25,.04,.04,0,0],fat:[15,0,0,0,0,0,0],other:[.5,250,30,.1,.08,0,0]};
+function foodProfile100(f){
+  const exact=EXTRA_NUT[f.id];
+  const e=exact||EXTRA_NUT_CAT[f.category]||EXTRA_NUT_CAT.other;
+  const exact2=EXTRA_NUT2[f.id];
+  const e2=exact2||EXTRA_NUT2_CAT[f.category]||EXTRA_NUT2_CAT.other;
+  const v=vitaminsOf(f.id);
+  const meta=foodMeta(f);
+  // Legacy cooked-meat values are converted to raw edible equivalents:
+  // nutrients in 100g raw = nutrients in the cooked yield from 100g raw.
+  const basis=meta.nutrientBasis==="cooked"?(meta.yield||1):1;
+  const raw=x=>x==null?null:x*basis;
+  return{kcal:raw(f.kcal),carbs:raw(e[0]),protein:raw(f.protein),fat:raw(e[1]),
+    satFat:raw(e2[0]),fibre:raw(f.fibre),calcium:raw(f.calcium),iron:raw(f.iron),
+    zinc:raw(f.zinc||e[2]),magnesium:raw(e[3]),copper:raw(e[4]),potassium:raw(e2[1]),
+    sodium:raw(e[5]),vitA:v.vitA,vitC:v.vitC,folate:raw(e2[2]),vitB1:raw(e2[3]),
+    vitB2:raw(e2[4]),vitB12:raw(e2[5]),vitD:raw(e2[6]),
+    _estimated:!exact||!exact2,_vitaminKnown:v.vitA!=null||v.vitC!=null};
+}
+function nutrientCoverageOfFood(f){
+  const p=foodProfile100(f);const out={};
+  for(const k of NUTRIENT_KEYS){
+    if(p[k]==null)out[k]=0;
+    else if((k==="vitA"||k==="vitC")&&!p._vitaminKnown)out[k]=0;
+    else out[k]=p._estimated?0.65:1;
+  }
+  return out;
+}
+function scaleProfile(p,k){const o={};for(const key in p)if(!key.startsWith("_"))o[key]=p[key]==null?null:p[key]*k;return o}
+function addProfile(a,b){for(const key in b)if(!key.startsWith("_")&&b[key]!=null)a[key]=(a[key]||0)+b[key];return a}
+function nutrientRetention(recipe,key){
+  if(!recipe||recipe.slot==="snack"||recipeCategory(recipe)==="misti")return 1;
+  if(key==="vitC")return .65;
+  if(key==="folate")return .7;
+  if(key==="vitB1"||key==="vitB2")return .8;
+  if(key==="vitA")return .85;
+  if(["calcium","iron","zinc","magnesium","potassium"].includes(key))return .92;
+  if(key==="kcal"||key==="protein"||key==="fat"||key==="carbs")return .98;
+  return .95;
+}
 function proteinClassOfFood(f){
  if(ANIMAL_IDS.has(f.id))return{kind:"animal",absorb:92};
  if(f.id==="soybean")return{kind:"soy",absorb:85};
@@ -5335,23 +5655,33 @@ peanut:[["প্রোটিন ও ভালো চর্বি আছে, ত�
 khesari:[["দিনে জনপ্রতি 30 গ্রামের বেশি নয়। প্রতিদিন খাবেন না।","Not more than 30g per person a day. Do not eat it daily."]]};
 function nutriBtn(kind,id){return '<button type="button" class="nutri-btn" data-nutri="'+kind+":"+id+'" aria-label="'+escAttr(t("পুষ্টি তথ্য দেখুন","See nutrition info"))+'">'+icon("chart",15)+t("পুষ্টি তথ্য","Nutrition")+"</button>"}
 function nutriPill(kind,id){return '<span class="nutri-btn" role="button" tabindex="0" data-nutri="'+kind+":"+id+'" aria-label="'+escAttr(t("পুষ্টি তথ্য দেখুন","See nutrition info"))+'">'+icon("chart",15)+t("পুষ্টি তথ্য","Nutrition")+"</span>"}
-const DAILY_NEED={protein:60,calcium:1000,iron:18,zinc:11,magnesium:400,copper:.9,vitA:800,vitC:80,fibre:28};
+const DAILY_NEED={protein:60,calcium:1000,iron:18,zinc:11,magnesium:400,copper:.9,potassium:3500,folate:400,vitA:800,vitC:80,vitB1:1.2,vitB2:1.3,vitB12:2.4,vitD:15,fibre:28};
 function nutriRows(p){
  const rows=[
   ["carbs",t("কার্বোহাইড্রেট","Carbohydrate"),"g",null],
   ["protein",t("প্রোটিন","Protein"),"g","protein"],
   ["fat",t("চর্বি (ফ্যাট)","Fat"),"g",null],
+  ["satFat",t("স্যাচুরেটেড ফ্যাট","Saturated fat"),"g",null],
   ["fibre",t("ফাইবার","Fibre"),"g","fibre"],
   ["calcium",t("ক্যালসিয়াম","Calcium"),"mg","calcium"],
   ["iron",t("আয়রন","Iron"),"mg","iron"],
   ["zinc",t("জিংক","Zinc"),"mg","zinc"],
   ["magnesium",t("ম্যাগনেসিয়াম","Magnesium"),"mg","magnesium"],
+  ["potassium",t("পটাশিয়াম","Potassium"),"mg","potassium"],
   ["copper",t("কপার","Copper"),"mg","copper"],
+  ["folate",t("ফোলেট","Folate"),"µg","folate"],
   ["vitA",t("ভিটামিন A","Vitamin A"),"µg","vitA"],
   ["vitC",t("ভিটামিন C","Vitamin C"),"mg","vitC"],
+  ["vitB1",t("ভিটামিন B1","Vitamin B1"),"mg","vitB1"],
+  ["vitB2",t("ভিটামিন B2","Vitamin B2"),"mg","vitB2"],
+  ["vitB12",t("ভিটামিন B12","Vitamin B12"),"µg","vitB12"],
+  ["vitD",t("ভিটামিন D","Vitamin D"),"µg","vitD"],
   ["sodium",t("সোডিয়াম (লবণ থেকে)","Sodium"),"mg",null]];
  return '<table class="nutri-table">'+rows.map(function(r){
-  const v=p[r[0]]||0;const pct=r[3]?Math.min(100,Math.round(v/DAILY_NEED[r[3]]*100)):null;
+  const v=p[r[0]];
+  if(v==null||!isFinite(v))
+   return "<tr><td>"+r[1]+'</td><td class="num"><span class="badge amber">'+t("তথ্য নেই","No data")+"</span></td></tr>";
+  const pct=r[3]?Math.min(100,Math.round(v/DAILY_NEED[r[3]]*100)):null;
   const val=v>=100?bnNum(Math.round(v)):fmt1(v);
   return "<tr><td>"+r[1]+(pct!==null&&v>0?'<div class="bar"><i style="width:'+pct+'%"></i></div><small class="sub">'+t("দৈনিক চাহিদার প্রায় ","about ")+bnNum(pct)+t("%","% of daily need")+"</small>":"")+'</td><td class="num">'+val+" "+r[2]+"</td></tr>"}).join("")+"</table>"}
 function proteinNoteHtml(cls,proteinG){
@@ -5401,13 +5731,13 @@ function openNutrition(kind,id){
  if(kind==="food"){const f=foodById(id);if(!f)return;
   const g=SERVING_G[f.id]||100;const p=scaleProfile(foodProfile100(f),g/100);
   const basis=f.id==="egg"?t("1টি ডিমে (50 গ্রাম)","In 1 egg (50g)"):f.id==="milk"?t("1 গ্লাস দুধে (200 মিলি)","In 1 glass of milk (200ml)"):
-   g===100?t("প্রতি 100 গ্রামে","Per 100g"):t("প্রতি ","Per ")+bnNum(g)+t(" গ্রামে (সাধারণ একবারের পরিমাণ)","g (a usual portion)");
+   g===100?t("প্রতি 100 গ্রাম কাঁচা খাওয়ার অংশে","Per 100g raw edible portion"):t("প্রতি ","Per ")+bnNum(g)+t(" গ্রামে (সাধারণ একবারের পরিমাণ)","g (a usual portion)");
   html=nutritionModalHtml(langName(f),basis,p,proteinClassOfFood(f),ironClassOfFood(f),FOOD_TIPS[f.id]||[],f)}
  else if(kind==="recipe"){const r=recipeById(id);if(!r||r.empty)return;
-  const p={kcal:0,carbs:0,protein:0,fat:0,fibre:0,calcium:0,iron:0,zinc:0,magnesium:0,copper:0,vitA:0,vitC:0,sodium:0};
+  const full=recipeNutrients(r);const p={};for(const k of NUTRIENT_KEYS)p[k]=full[k]==null?null:full[k]/mealMult(r);p.copper=(full.copper||0)/mealMult(r);
   let animalProtein=0,plantProtein=0,hemeIron=0,nonHemeIron=0;const tips=[];
   for(const i of effectiveIngredients(r,oilFoodId())){if(i.food==="spices")continue;const f=foodById(i.food);if(!f)continue;
-   const prof=scaleProfile(foodProfile100(f),i.gramsPerPerson/100);addProfile(p,prof);
+   const prof=scaleProfile(foodProfile100(f),i.gramsPerPerson/100);
    if(ANIMAL_IDS.has(f.id))animalProtein+=prof.protein;else plantProtein+=prof.protein;
    if(HEME_IDS.has(f.id))hemeIron+=prof.iron;else nonHemeIron+=prof.iron;
    if(FOOD_TIPS[f.id])for(const tip of FOOD_TIPS[f.id])if(tips.length<3&&!tips.includes(tip))tips.push(tip)}
@@ -5417,7 +5747,7 @@ function openNutrition(kind,id){
   const totalFe=hemeIron+nonHemeIron;
   const iCls=totalFe>0&&hemeIron/totalFe>=0.6?{kind:"heme",absorb:22}:
    hemeIron>0.1?{kind:"mixed",absorb:12}:{kind:"nonheme",absorb:5};
-  html=nutritionModalHtml(langName(r),t("জনপ্রতি এক বেলার পরিবেশনে","Per person, one meal serving"),p,pCls,iCls,tips,null)}
+  html=nutritionModalHtml(langName(r),t("একজন প্রাপ্তবয়স্কের এক বেলার পরিবেশনে (কাঁচা উপকরণ থেকে, রান্নায় কিছু ভিটামিন কম ধরা)","One standard adult serving, one meal (from raw ingredients, cooking losses included)"),p,pCls,iCls,tips,null)}
  else if(kind==="outside"){const f=OUTSIDE_FOODS.find(function(x){return x.id===id});if(!f)return;
   html=nutritionModalHtml(langName(f),t("এক পরিবেশনে, মোটামুটি হিসাব","One serving, rough estimate"),outsideProfile(f.kcal,f.id),
    {kind:"mixed",absorb:80},{kind:"mixed",absorb:10},
@@ -5718,85 +6048,190 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkSched
 window.addEventListener("focus",checkScheduledNotifications);
 
 const recipeCostCache=new Map();
-function recipeCost(r,factor){if(!r||r.empty)return 0;
- const key=r.id+"|"+factor+"|"+oilFoodId()+"|"+JSON.stringify(S.prices);
- if(recipeCostCache.has(key))return recipeCostCache.get(key);
- const f=factor*mealMult(r);
- const food=effectiveIngredients(r,oilFoodId()).filter(i=>i.food!=="spices")
- .reduce((sum,i)=>{const fd=foodById(i.food);return fd?sum+gramsToUnit(fd,i.gramsPerPerson*f)*priceOf(fd):sum},0);
- const total=food+recipeSpices(r).reduce((sum,sp)=>sum+scaledSpiceTsp(sp.tsp,f)*5*spicePricePerGram(sp.spice),0);
- if(recipeCostCache.size>4000)recipeCostCache.clear();
- recipeCostCache.set(key,total);return total}
-// Cost of ONE meal for ONE person, the sanity-check number. A normal meal
-// is tens of taka to about ৳200 per family; specials cost more and say so.
+function recipeCost(r,optsOrFactor){
+  if(!r||r.empty)return 0;
+  let opts={};
+  if(typeof optsOrFactor==="number")opts={members:[],guests:optsOrFactor,standard:false};
+  else opts=optsOrFactor||{members:S.members,guests:guestsToday()};
+  const key=r.id+"|"+(opts.meals==null?mealMult(r):opts.meals)+"|"+
+    memberSignature(opts.members||[])+"|"+(opts.guests||0)+"|"+oilFoodId()+"|"+JSON.stringify(S.prices);
+  if(recipeCostCache.has(key))return recipeCostCache.get(key);
+  const items=aggregateRecipeIngredients([r],opts).items;
+  const total=items.reduce((sum,item)=>sum+ingredientCost(item,item.needGrams),0);
+  if(recipeCostCache.size>4000)recipeCostCache.clear();
+  recipeCostCache.set(key,total);return total;
+}
+// Cost of ONE meal for ONE standard person, the sanity-check number.
 const recipeCostPerPersonMeal=r=>recipeCost(r,1)/mealMult(r);
 // ---- plan-based nutrition, cost and bazaar (single source of truth) ----
 let planNutritionCache={key:"",val:null};
-function planNutrition(daysCount){daysCount=daysCount||7;
- const days=plan30().slice(0,daysCount);
- const key=planCache.key+"|"+daysCount+"|"+JSON.stringify(S.members.map(m=>[m.age,m.gender,m.weightKg,m.heightCm,m.goal,m.pregnancy,m.breastfeeding,m.conditions]));
- if(planNutritionCache.key===key&&planNutritionCache.val)return planNutritionCache.val;
- const avg={kcal:0,protein:0,calcium:0,iron:0,fibre:0,vitA:0,vitC:0};
- for(const day of days)for(const slot of["breakfast","main","snack"]){const n=recipeNutrients(day[slot]);
-  for(const k of Object.keys(avg))avg[k]+=n[k]/days.length}
- const factor=familyFactor();
- const target={kcal:0,protein:0,calcium:0,iron:0,fibre:0,vitA:0,vitC:0};
- if(S.members.length)for(const m of S.members){const tg=memberTargets(m);for(const k of Object.keys(target))target[k]+=tg[k]/factor}
- else Object.assign(target,{kcal:2200,protein:70,calcium:1000,iron:14,fibre:30,vitA:800,vitC:80});
- const pcts={};for(const k of Object.keys(avg))pcts[k]=target[k]>0?Math.round(avg[k]/target[k]*100):0;
- const monthlyCost=days.reduce((sum,day)=>sum+["breakfast","main","snack"].reduce((x,slot)=>x+recipeCost(day[slot],factor),0),0)/days.length*30;
- const perMember=S.members.map(m=>{const tg=memberTargets(m);const pf=portionFactor(m);const mp={};
-  for(const k of Object.keys(avg))mp[k]=tg[k]>0?Math.round(avg[k]*pf/tg[k]*100):0;
-  return{member:m,target:tg,pcts:mp,planned:Object.fromEntries(Object.keys(avg).map(k=>[k,avg[k]*pf]))}});
- const out={planned:avg,target,pcts,factor,monthlyCost,perMember,
-  allMet:Object.keys(avg).every(k=>pcts[k]>=95)};
- planNutritionCache={key,val:out};return out}
-function planBasket(daysCount){const days=plan30().slice(0,daysCount);const factor=familyFactor();
- const grams=new Map(),spiceGrams=new Map();
- const excluded=new Set(familyExcludedFoods());
- for(const day of days)for(const slot of["breakfast","main","snack"]){const r=day[slot];if(!r||r.empty)continue;
-  const f=factor*mealMult(r);
-  for(const i of effectiveIngredients(r,oilFoodId())){if(i.food==="spices"||excluded.has(i.food))continue;
-   grams.set(i.food,(grams.get(i.food)||0)+i.gramsPerPerson*f)}
-  for(const sp of recipeSpices(r)){const g=scaledSpiceTsp(sp.tsp,f)*5;const foodId=SPICE_FOOD_MAP[sp.spice];
-   if(foodId){if(!excluded.has(foodId))grams.set(foodId,(grams.get(foodId)||0)+g)}
-   else spiceGrams.set(sp.spice,(spiceGrams.get(sp.spice)||0)+g)}}
- // Today's guests eat today, so their portion joins the week/month list too.
- const guests=guestsToday();
- if(guests>0)for(const r of todayRecipes()){if(!r||r.empty)continue;const f=guests*mealMult(r);
-  for(const i of effectiveIngredients(r,oilFoodId())){if(i.food==="spices"||excluded.has(i.food))continue;
-   grams.set(i.food,(grams.get(i.food)||0)+i.gramsPerPerson*f)}
-  for(const sp of recipeSpices(r)){const g=scaledSpiceTsp(sp.tsp,f)*5;const foodId=SPICE_FOOD_MAP[sp.spice];
-   if(foodId){if(!excluded.has(foodId))grams.set(foodId,(grams.get(foodId)||0)+g)}
-   else spiceGrams.set(sp.spice,(spiceGrams.get(sp.spice)||0)+g)}}
- const items=[...grams.entries()].map(([id,needGrams])=>{const food=foodById(id);if(!food)return null;
-   const legacy=Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===id).reduce((a,k)=>a+stockGrams("spice:"+k),0);
-   const stock=stockGrams(id)+legacy;const buyGrams=buyGramsPractical(food,Math.max(0,needGrams-stock));
-   return{food,needGrams,buyGrams,stock,cost:gramsToUnit(food,buyGrams)*priceOf(food),needCost:gramsToUnit(food,buyGramsPractical(food,needGrams))*priceOf(food)}})
-  .filter(Boolean).sort((a,b)=>shoppingRank(categoryOfFoodId(a.food.id))-shoppingRank(categoryOfFoodId(b.food.id)));
- const spices=[...spiceGrams.entries()].map(([spiceId,needGrams])=>{const stock=stockGrams("spice:"+spiceId);
-   const missingGrams=buySpiceGrams(Math.max(0,needGrams-stock));
-   return{spiceId,needTsp:needGrams/5,needGrams,stockGrams:stock,missingGrams,
-    status:missingGrams<=1?"have":stock>1?"low":"buy",cost:missingGrams*spicePricePerGram(spiceId),needCost:buySpiceGrams(needGrams)*spicePricePerGram(spiceId)}});
- const total=items.reduce((x,i)=>x+i.cost,0)+spices.reduce((x,i)=>x+i.cost,0);
- const totalNeed=items.reduce((x,i)=>x+i.needCost,0)+spices.reduce((x,i)=>x+i.needCost,0);
- const budgetShare=effBudget()*daysCount/30;
- return{items,spices,total,totalNeed,budgetShare,overBudget:total>budgetShare,daysCount}}
+function targetNutrientsOf(m){
+  const tg=memberTargets(m);
+  return{kcal:tg.kcal,protein:tg.protein,carbs:tg.carbs,fat:tg.fat,satFat:tg.satFatMax,
+    fibre:tg.fibre,calcium:tg.calcium,iron:tg.iron,zinc:tg.zinc,magnesium:tg.magnesium,
+    potassium:tg.potassium,sodium:tg.sodiumMax,vitA:tg.vitA,vitC:tg.vitC,
+    vitB1:tg.vitB1,vitB2:tg.vitB2,vitB12:tg.vitB12,vitD:tg.vitD,folate:tg.folate};
+}
+function planNutrition(daysCount){
+  daysCount=daysCount||7;
+  const days=plan30().slice(0,daysCount);
+  const key=planCache.key+"|"+daysCount+"|"+memberSignature(S.members)+"|"+oilFoodId();
+  if(planNutritionCache.key===key&&planNutritionCache.val)return planNutritionCache.val;
+  const members=S.members.length?S.members:[null];
+  const perMember=members.map(m=>{
+    const planned=emptyNutrients(),coverage=emptyCoverage();let grams=0;
+    for(const day of days)for(const slot of["breakfast","main","snack"]){
+      const n=recipeNutrients(day[slot],m?{member:m}:{});
+      for(const k of NUTRIENT_KEYS){planned[k]+=n[k]/days.length;coverage[k]+=n.coverage[k]*n.totalGrams}
+      grams+=n.totalGrams;
+    }
+    for(const k of NUTRIENT_KEYS)coverage[k]=grams>0?coverage[k]/grams:0;
+    const target=m?targetNutrientsOf(m):{kcal:2200,protein:70,carbs:286,fat:73,satFat:24,fibre:31,
+      calcium:1000,iron:14,zinc:11,magnesium:400,potassium:3400,sodium:2000,vitA:800,vitC:80,
+      vitB1:1.2,vitB2:1.3,vitB12:2.4,vitD:15,folate:400};
+    const pcts={};for(const k of NUTRIENT_KEYS)pcts[k]=target[k]>0?Math.round(planned[k]/target[k]*100):0;
+    return{member:m,target:target,fullTarget:m?memberTargets(m):null,pcts,planned,coverage};
+  });
+  const planned=emptyNutrients(),target=emptyNutrients(),coverage=emptyCoverage();
+  for(const pm of perMember)for(const k of NUTRIENT_KEYS){
+    planned[k]+=pm.planned[k]/perMember.length;
+    target[k]+=pm.target[k]/perMember.length;
+    coverage[k]+=pm.coverage[k]/perMember.length;
+  }
+  const pcts={};for(const k of NUTRIENT_KEYS)pcts[k]=target[k]>0?Math.round(planned[k]/target[k]*100):0;
+  const exactItems=aggregatePlanDays(days,{members:S.members,excluded:familyExcludedFoods()});
+  const monthlyCost=exactItems.reduce((sum,item)=>sum+ingredientCost(item,item.needGrams),0)/days.length*30;
+  const basket30=planBasket(30);
+  const allMet=NUTRIENT_KEYS.every(k=>{
+    if(coverage[k]<0.8)return false;
+    return(k==="satFat"||k==="sodium")?pcts[k]<=110:pcts[k]>=95;
+  });
+  const out={planned,target,pcts,coverage,factor:familyFactor(),monthlyCost,
+    purchaseMonthlyCost:basket30.total,perMember,allMet,daysCount};
+  planNutritionCache={key,val:out};return out;
+}
+function planBasket(daysCount){
+  const days=plan30().slice(0,daysCount);
+  const aggregated=aggregatePlanDays(days,{members:S.members,guests:guestsToday(),
+    excluded:familyExcludedFoods()});
+  const items=aggregated.filter(i=>!i.isSpice).map(item=>{
+    const stock=stockForItem(item);
+    const plan=purchasePlanFor(item.food,item.needGrams,stock);
+    return Object.assign({},item,plan,{stockGrams:stock,stock,
+      cost:ingredientCost(item,plan.buyGrams),
+      needCost:ingredientCost(item,item.needGrams),
+      status:plan.missingGrams<=1?"have":stock>1?"low":"buy"});
+  }).sort((a,b)=>shoppingRank(categoryOfFoodId(a.food.id))-shoppingRank(categoryOfFoodId(b.food.id)));
+  const spices=aggregated.filter(i=>i.isSpice).map(item=>{
+    const stock=stockForItem(item);
+    const missing=Math.max(0,item.needGrams-stock);
+    const buyGrams=buySpiceGrams(missing);
+    return{spiceId:item.spiceId,food:item.food,edibleGrams:item.edibleGrams,
+      needTsp:item.needGrams/5,needGrams:item.needGrams,stockGrams:stock,stock,
+      missingGrams:missing,buyGrams,leftoverGrams:Math.max(0,stock+buyGrams-item.needGrams),
+      status:missing<=1?"have":stock>1?"low":"buy",
+      cost:buyGrams*spicePricePerGram(item.spiceId),
+      needCost:item.needGrams*spicePricePerGram(item.spiceId)};
+  });
+  const total=items.reduce((x,i)=>x+i.cost,0)+spices.reduce((x,i)=>x+i.cost,0);
+  const totalNeed=items.reduce((x,i)=>x+i.needCost,0)+spices.reduce((x,i)=>x+i.needCost,0);
+  const budgetShare=effBudget()*daysCount/30;
+  return{items,spices,total,totalPurchase:total,totalNeed,totalExactNeed:totalNeed,
+    budgetShare,overBudget:total>budgetShare,daysCount};
+}
+// ---- validation: quantity, restriction, budget and nutrition honesty ----
+function validateRecipe(r){
+  const issues=[];
+  if(!r||r.empty)return[{level:"error",bn:"রেসিপি মেলেনি",en:"No recipe matches"}];
+  const raw=new Map();
+  for(const i of r.ingredients||[])raw.set(i.food,(raw.get(i.food)||0)+i.gramsPerPerson);
+  for(const [foodId,grams] of raw){
+    if(foodId==="spices")continue;
+    const food=foodById(foodId);
+    if(!food){issues.push({level:"error",bn:"অজানা উপাদান: "+foodId,en:"Unknown ingredient: "+foodId});continue}
+    const cap=perMealCapGrams(food);
+    if(grams>cap)issues.push({level:"warn",
+      bn:food.bn+" এক বেলায় বেশি ছিল, নিরাপদ পরিমাণে কমানো হয়েছে",
+      en:food.en+" was too much for one meal and was capped"});
+    if(!foodAllowed(food,familyAllergies(),familyExcludedFoods(),S.diet))
+      issues.push({level:"error",bn:food.bn+" অ্যালার্জি/অপছন্দ/খাদ্যাভ্যাসের কারণে দেওয়া যাবে না",
+        en:food.en+" is blocked by allergy/dislike/diet"});
+  }
+  return issues;
+}
+function validatePlan(daysCount){
+  daysCount=daysCount||30;
+  const days=plan30().slice(0,daysCount);
+  const basket=planBasket(daysCount);
+  const nutrition=planNutrition(Math.min(7,daysCount));
+  const issues=[];
+  const seen=new Set();
+  for(const item of [...basket.items,...basket.spices]){
+    const id=item.spiceId?"spice:"+item.spiceId:item.food.id;
+    if(seen.has(id))issues.push({level:"error",bn:"একই জিনিস দুইবার এসেছে: "+id,en:"Duplicate item: "+id});
+    seen.add(id);
+    if(item.shortageGrams>1)issues.push({level:"error",
+      bn:langName(item.food)+" প্রয়োজনের চেয়ে কম কেনা হচ্ছে",
+      en:"Buying less "+item.food.en+" than needed"});
+    if(!item.isSpice&&!foodAllowed(item.food,familyAllergies(),familyExcludedFoods(),S.diet))
+      issues.push({level:"error",bn:langName(item.food)+" নিষেধ থাকা সত্ত্বেও বাজারে এসেছে",
+        en:item.food.en+" is in the bazaar despite a restriction"});
+  }
+  for(const day of days)for(const slot of["breakfast","main","snack"]){
+    const r=day[slot];
+    if(r&&!r.empty&&!recipeAllowedFamily(r))
+      issues.push({level:"error",bn:"নিষেধ থাকা খাবার প্ল্যানে এসেছে: "+langName(r),
+        en:"Restricted recipe in plan: "+r.en});
+  }
+  const members=Math.max(1,S.members.length);
+  const dailyPerMember=id=>{
+    const item=basket.items.find(i=>i.food.id===id);
+    return item?item.edibleGrams/daysCount/members:0;
+  };
+  const oilMl=(dailyPerMember("oil")+dailyPerMember("mustard-oil")+dailyPerMember("olive-oil")+dailyPerMember("sunflower-oil"))/0.92;
+  if(oilMl>45)issues.push({level:"warn",bn:"তেল দিনে জনপ্রতি প্রায় "+Math.round(oilMl)+" মিলি, একটু বেশি",
+    en:"Oil is about "+Math.round(oilMl)+" ml per person/day, a little high"});
+  const saltG=dailyPerMember("salt");
+  if(saltG>5)issues.push({level:"warn",bn:"লবণ দিনে জনপ্রতি "+saltG.toFixed(1)+" গ্রাম, সীমার বেশি",
+    en:"Salt is "+saltG.toFixed(1)+" g per person/day, over the limit"});
+  if(budgetSet()&&basket.total>basket.budgetShare)
+    issues.push({level:"warn",
+      bn:"বাজারের প্যাকেটসহ খরচ বাজেটের চেয়ে "+money(basket.total-basket.budgetShare)+" বেশি",
+      en:"Purchase-pack cost is "+money(basket.total-basket.budgetShare)+" over budget"});
+  const gaps=NUTRIENT_KEYS.filter(k=>k!=="satFat"&&k!=="sodium"&&nutrition.coverage[k]>=0.8&&nutrition.pcts[k]<75);
+  if(gaps.length)issues.push({level:"warn",
+    bn:"কিছু পুষ্টিতে ঘাটতি আছে, নিচের তালিকায় আলাদা করে দেখানো হয়েছে",
+    en:"Some nutrients are short; they are shown separately below"});
+  const unknown=NUTRIENT_KEYS.filter(k=>nutrition.coverage[k]<0.8);
+  if(unknown.length)issues.push({level:"info",
+    bn:"কিছু পুষ্টির তথ্য অসম্পূর্ণ, সেগুলো শূন্য ধরা হয়নি",
+    en:"Some nutrient data is incomplete and was not treated as zero"});
+  return{issues,basket,nutrition,oilMlPerPersonDay:oilMl,saltGPerPersonDay:saltG};
+}
+function validationHtml(daysCount){
+  const v=validatePlan(daysCount||30);
+  const shown=v.issues.filter(i=>i.level!=="info").slice(0,3);
+  if(!shown.length)return"";
+  return '<div class="amber-box mt">'+icon("warn",17)+" "+
+    shown.map(i=>esc(t(i.bn,i.en))).join(" · ")+"</div>";
+}
 const goalsFor=(age,gender,member)=>{
- if(age<15)return["growth","balanced","energy"];
- let goals=gender==="male"?["strength","fatloss","weightgain","general"]:["general","strength","fatloss","weightgain","balanced"];
+ if(age<18)return["growth","balanced","energy"];
+ let goals=["general","strength","fatloss","weightgain","athlete","aging","balanced"];
  // No fat-loss goal in pregnancy/breastfeeding or under 18.
- if(age<18||(member&&member.gender==="female"&&(member.pregnancy!=="none"||member.breastfeeding)))
-  goals=goals.filter(g=>g!=="fatloss");
+ if(member&&member.gender==="female"&&(member.pregnancy!=="none"||member.breastfeeding))
+  goals=goals.filter(g=>!["fatloss","athlete"].includes(g));
  return goals};
 const CONDITIONS=[["diabetes","ডায়াবেটিস","Diabetes"],["hypertension","উচ্চ রক্তচাপ","High blood pressure"],["kidney","কিডনি সমস্যা","Kidney problem"],["anemia","রক্তশূন্যতা (অ্যানিমিয়া)","Anemia"]];
 const conditionLabel=id=>{const c=CONDITIONS.find(x=>x[0]===id);return c?t(c[1],c[2]):id};
-const GOAL_LABEL={strength:["শক্তি ও পেশি গঠন","Strength & muscle"],fatloss:["চর্বি কমানো","Fat loss"],weightgain:["ওজন বাড়ানো","Weight gain"],general:["সাধারণ ফিটনেস","General fitness"],growth:["উচ্চতা ও বৃদ্ধি","Height & growth"],balanced:["ভারসাম্যপূর্ণ খাবার","Balanced eating"],energy:["সক্রিয় শক্তি","Active energy"]};
+const GOAL_LABEL={strength:["পেশি গঠন","Muscle building"],fatloss:["চর্বি কমানো","Fat loss"],weightgain:["ওজন বাড়ানো","Weight gain"],general:["ওজন ধরে রাখা","Weight maintenance"],athlete:["খেলোয়াড় / বেশি পরিশ্রম","Athlete / hard training"],aging:["বয়সে শক্ত থাকা","Healthy aging"],growth:["উচ্চতা ও বৃদ্ধি","Height & growth"],balanced:["ভারসাম্যপূর্ণ খাবার","Balanced eating"],energy:["সক্রিয় শক্তি","Active energy"]};
 const ACT_LABEL={low:["কম সক্রিয়","Low activity"],moderate:["মাঝারি সক্রিয়","Moderate activity"],high:["বেশি সক্রিয়","High activity"]};
-function emptyMember(){return{id:uid(),name:"",age:30,gender:"male",heightCm:168,heightUnit:"ft",weightKg:65,activity:"moderate",goal:"general",pregnancy:"none",breastfeeding:false,allergies:[],dislikes:[],conditions:[],needs:[],weightLog:[],photo:""}}
+function emptyMember(){return{id:uid(),name:"",age:30,gender:"male",heightCm:168,heightUnit:"ft",weightKg:65,activity:"moderate",goal:"general",pregnancy:"none",breastfeeding:false,lactationStage:"0-6",allergies:[],dislikes:[],conditions:[],needs:[],weightLog:[],photo:""}}
 function sanitizeMember(m){if(m.heightUnit!=="cm")m.heightUnit="ft";m.heightCm=+m.heightCm||168;
  if(!Array.isArray(m.allergies))m.allergies=[];if(!Array.isArray(m.dislikes))m.dislikes=[];
- if(!Array.isArray(m.conditions))m.conditions=[];if(!Array.isArray(m.weightLog))m.weightLog=[];
+ if(!Array.isArray(m.conditions))m.conditions=[];if(!Array.isArray(m.needs))m.needs=[];
+ if(!Array.isArray(m.weightLog))m.weightLog=[];
+ if(!["0-6","6-12","12+"].includes(m.lactationStage))m.lactationStage="0-6";
  if(m.gender!=="female"||+m.age<15){m.pregnancy="none";m.breastfeeding=false}
  const goals=goalsFor(+m.age,m.gender,m);if(!goals.includes(m.goal))m.goal=goals[0];
  return m}
@@ -5875,6 +6310,11 @@ function heightEquivText(m){const cm=Math.round((+m.heightCm||0)*10)/10;const f=
  return m.heightUnit==="cm"
   ?"= "+bnNum(f.ft)+" "+t("ফুট","ft")+" "+bnNum(f.inch)+" "+t("ইঞ্চি","in")
   :"= "+bnNum(cm)+" "+t("সেন্টিমিটার (cm)","centimetres (cm)")+", "+t("ওজনের হিসাব এতেই হবে","weight figures use this")}
+function lactationFields(m){
+ if(!m.breastfeeding)return"";
+ return '<label>'+t("বাচ্চার বয়স","Baby's age")+'</label><div class="chips">'+
+ [["0-6",t("0-6 মাস","0-6 months")],["6-12",t("6-12 মাস","6-12 months")],["12+",t("12 মাসের বেশি","Over 12 months")]]
+ .map(([v,l])=>'<button type="button" class="chip '+((m.lactationStage||"0-6")===v?"on":"")+'" data-act="m-lactation" data-v="'+v+'">'+l+"</button>").join("")+"</div>"}
 function memberFormFields(m){const goals=goalsFor(+m.age,m.gender,m);const adultFemale=m.gender==="female"&&+m.age>=15;
  const bmiM=+m.age>=18&&m.heightCm>0&&m.weightKg>0?m.weightKg/Math.pow(m.heightCm/100,2):null;
  return '<label>'+t("নাম *","Name *")+'</label><input data-mbind="name" value="'+escAttr(m.name)+'" placeholder="'+(isSolo()?t("আপনার নাম","Your name"):t("সদস্যের নাম","Member name"))+'">'+
@@ -5893,7 +6333,7 @@ function memberFormFields(m){const goals=goalsFor(+m.age,m.gender,m);const adult
  '<label>'+t("কাজের ধরন / সক্রিয়তা","Activity level")+'</label><div class="seg">'+["low","moderate","high"].map(a=>'<button type="button" class="'+(m.activity===a?"on":"")+'" data-act="m-activity" data-v="'+a+'">'+icon(a==="high"?"run":a==="moderate"?"walk":"sit",20)+t(ACT_LABEL[a][0],ACT_LABEL[a][1])+"</button>").join("")+"</div>"+
  '<label>'+t("লক্ষ্য","Goal")+'</label><div class="chips">'+goals.map(g=>'<button type="button" class="chip '+(m.goal===g?"on":"")+'" data-act="m-goal" data-v="'+g+'">'+t(GOAL_LABEL[g][0],GOAL_LABEL[g][1])+"</button>").join("")+"</div>"+
  (adultFemale?'<label>'+t("গর্ভাবস্থা","Pregnancy")+'</label><div class="chips">'+[["none",t("নেই","None")],["t1",t("প্রথম 3 মাস","Trimester 1")],["t2",t("মাঝের 3 মাস","Trimester 2")],["t3",t("শেষ 3 মাস","Trimester 3")]].map(([v,l])=>'<button type="button" class="chip '+(m.pregnancy===v?"on":"")+'" data-act="m-pregnancy" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
- '<label class="check-row"><input type="checkbox" data-mbind-check="breastfeeding" '+(m.breastfeeding?"checked":"")+'><span>'+t("বুকের দুধ খাওয়াচ্ছেন","Breastfeeding")+"</span></label>":"")+
+ '<label class="check-row"><input type="checkbox" data-mbind-check="breastfeeding" '+(m.breastfeeding?"checked":"")+'><span>'+t("বুকের দুধ খাওয়াচ্ছেন","Breastfeeding")+"</span></label>"+lactationFields(m):"")+
  '<label>'+t("বিশেষ স্বাস্থ্য অবস্থা (থাকলে বেছে নিন)","Health conditions (if any)")+'</label><div class="chips">'+
  CONDITIONS.map(([id,bn,en])=>'<button type="button" class="chip '+((m.conditions||[]).includes(id)?"on":"")+'" data-act="m-condition" data-v="'+id+'" aria-pressed="'+((m.conditions||[]).includes(id))+'">'+t(bn,en)+"</button>").join("")+"</div>"+
  ((m.conditions||[]).length?'<p class="sub">'+t("ডায়াবেটিসে ভাত কম, ফাইবার বেশি; উচ্চ রক্তচাপে লবণ কম; কিডনিতে প্রোটিন সীমিত।","Diabetes: less rice, more fibre. High BP: less salt. Kidney: limited protein.")+"</p>":"")+
@@ -5923,7 +6363,7 @@ function memberExtraFields(m){const goals=goalsFor(+m.age,m.gender,m);const adul
  return '<label>'+t("কাজের ধরন / সক্রিয়তা","Activity level")+'</label><div class="seg">'+["low","moderate","high"].map(a=>'<button type="button" class="'+(m.activity===a?"on":"")+'" data-act="m-activity" data-v="'+a+'">'+icon(a==="high"?"run":a==="moderate"?"walk":"sit",20)+t(ACT_LABEL[a][0],ACT_LABEL[a][1])+"</button>").join("")+"</div>"+
  '<label>'+t("লক্ষ্য","Goal")+'</label><div class="chips">'+goals.map(g=>'<button type="button" class="chip '+(m.goal===g?"on":"")+'" data-act="m-goal" data-v="'+g+'">'+t(GOAL_LABEL[g][0],GOAL_LABEL[g][1])+"</button>").join("")+"</div>"+
  (adultFemale?'<label>'+t("গর্ভাবস্থা","Pregnancy")+'</label><div class="chips">'+[["none",t("নেই","None")],["t1",t("প্রথম 3 মাস","Trimester 1")],["t2",t("মাঝের 3 মাস","Trimester 2")],["t3",t("শেষ 3 মাস","Trimester 3")]].map(([v,l])=>'<button type="button" class="chip '+(m.pregnancy===v?"on":"")+'" data-act="m-pregnancy" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
- '<label class="check-row"><input type="checkbox" data-mbind-check="breastfeeding" '+(m.breastfeeding?"checked":"")+'><span>'+t("বুকের দুধ খাওয়াচ্ছেন","Breastfeeding")+"</span></label>":"")+
+ '<label class="check-row"><input type="checkbox" data-mbind-check="breastfeeding" '+(m.breastfeeding?"checked":"")+'><span>'+t("বুকের দুধ খাওয়াচ্ছেন","Breastfeeding")+"</span></label>"+lactationFields(m):"")+
  '<label>'+t("বিশেষ স্বাস্থ্য অবস্থা (থাকলে বেছে নিন)","Health conditions (if any)")+'</label><div class="chips">'+
  CONDITIONS.map(([id,bn,en])=>'<button type="button" class="chip '+((m.conditions||[]).includes(id)?"on":"")+'" data-act="m-condition" data-v="'+id+'" aria-pressed="'+((m.conditions||[]).includes(id))+'">'+t(bn,en)+"</button>").join("")+"</div>"+
  ((m.conditions||[]).length?'<p class="sub">'+t("ডায়াবেটিসে ভাত কম, ফাইবার বেশি; উচ্চ রক্তচাপে লবণ কম; কিডনিতে প্রোটিন সীমিত।","Diabetes: less rice, more fibre. High BP: less salt. Kidney: limited protein.")+"</p>":"")+
@@ -6197,7 +6637,7 @@ function budgetChart(a,budget){
  '<ul class="legend">'+segs.map(s=>'<li><span class="dot" style="background:'+s[2]+'"></span>'+icon(s[3],17)+s[1]+'<span class="amt">'+money(s[4])+" <small>"+bnNum(pctOf(s[4]))+"%</small></span></li>").join("")+"</ul>"}
 function adequacySection(budget){const a=planNutrition(7);const tier=tierOf(budget);
  const basket=planBasket(30);
- const rows=[["kcal",t("শক্তি (ক্যালোরি)","Energy (kcal)"),"#1493D6","kcal"],["protein",t("প্রোটিন","Protein"),"#07804A","g"],["calcium",t("ক্যালসিয়াম","Calcium"),"#0B6FA4","mg"],["iron",t("আয়রন","Iron"),"#DC2626","mg"],["fibre",t("ফাইবার","Fibre"),"#0FA35E","g"],["vitA",t("ভিটামিন A","Vitamin A"),"#0E9F8A","µg"],["vitC",t("ভিটামিন C","Vitamin C"),"#084E78","mg"]];
+ const rows=NUT_ROWS();
  let h='<div id="home-budget" class="anchor card"><h2>'+icon("chart",24)+t("পুষ্টির অবস্থা","Nutrition status")+'</h2>'+
  (budgetSet()?"":'<div class="amber-box">'+icon("warn",18)+" "+t("বাজেট ঠিক করা নেই, হিসাব শুধু ধারণার জন্য।","No budget set, figures are only an idea.")+
   '<div class="mt"><button class="btn" data-act="settings-budget">'+icon("budget",18)+t("বাজেট ঠিক করুন","Set my budget")+"</button></div></div>")+
@@ -6206,23 +6646,32 @@ function adequacySection(budget){const a=planNutrition(7);const tier=tierOf(budg
  (budgetSet()?'<input type="range" min="'+(isSolo()?2000:3000)+'" max="'+(isSolo()?20000:40000)+'" step="500" value="'+Math.min(isSolo()?20000:40000,Math.max(isSolo()?2000:3000,budget))+'" data-range-live="budget" aria-label="'+t("মাসিক বাজেট","Monthly budget")+'">'
   +''
   :budgetPickerHtml())+
- nutritionStatusHtml(a)+budgetChart({items:basket.items.map(i=>({food:i.food,monthlyCost:i.needCost})),spent:basket.totalNeed},budget);
+ nutritionStatusHtml(a)+
+ '<div class="budget-snapshot"><div class="stat"><b>'+money(basket.totalNeed)+'</b><span>'+t("খাবারে ব্যবহৃত উপাদানের খরচ / 30 দিন","Ingredient cost used / 30 days")+'</span></div>'+
+ '<div class="stat"><b>'+money(basket.total)+'</b><span>'+t("প্যাকেট কিনতে খরচ, মজুদ বাদে","Purchase-pack cost after stock")+'</span></div></div>'+
+ budgetChart({items:basket.items.map(i=>({food:i.food,monthlyCost:i.needCost})),spent:basket.totalNeed},budget);
  {const sp=specialPlanInfo(budget);
   h+='<div class="ok-box mt">'+icon("spark",18)+" "+t("শুক্রবার স্পেশাল মাসে ","Friday special ")+"<b>"+bnNum(sp.count)+" "+t("বার","time(s)")+"</b> · "+t("সংরক্ষিত ","reserved ")+"<b>"+money(sp.reserve)+"</b></div>"}
- if(budgetSet()&&basket.totalNeed>budget)h+='<div class="amber-box mt">'+icon("warn",17)+" "+t("সতর্কতা: 30 দিনের প্ল্যানের খরচ প্রায় ","Warning: the 30-day plan costs about ")+"<b>"+money(basket.totalNeed)+"</b>"+t(", যা আপনার বাজেট ",", above your budget of ")+money(budget)+t(" ছাড়িয়ে যাচ্ছে। বাজেট বাড়ান, দাম ঠিক করুন, বা ঘরের বাজারের মজুদ ব্যবহার করুন।",". Raise the budget, correct prices, or use home-bazaar stock.")+"</div>";
- if(a.allMet){const extra=budget-basket.totalNeed;h+='<div class="ok-box mt">'+icon("check",18)+" "+(isSolo()?t("এই প্ল্যানে আপনার সব পুষ্টি পূরণ হচ্ছে।","Every nutrient is covered for you in this plan."):t("এই প্ল্যানে সবার সব পুষ্টি পূরণ হচ্ছে।","Every nutrient is covered for everyone in this plan."))+
+ if(budgetSet()&&basket.total>budget)h+='<div class="amber-box mt">'+icon("warn",17)+" "+t("সতর্কতা: প্যাকেটসহ 30 দিনের বাজার প্রায় ","Warning: the 30-day purchase packs cost about ")+"<b>"+money(basket.total)+"</b>"+t(", যা আপনার বাজেট ",", above your budget of ")+money(budget)+t(" ছাড়িয়ে যাচ্ছে। খাবারে ব্যবহৃত উপাদানের খরচ ",". Ingredient cost used is ")+money(basket.totalNeed)+t("। বাজেট বাড়ান, দাম ঠিক করুন, বা ঘরের বাজারের মজুদ ব্যবহার করুন।",". Raise the budget, correct prices, or use home-bazaar stock.")+"</div>";
+ if(a.allMet){const extra=budget-basket.total;h+='<div class="ok-box mt">'+icon("check",18)+" "+(isSolo()?t("এই প্ল্যানে আপনার সব পুষ্টি পূরণ হচ্ছে।","Every nutrient is covered for you in this plan."):t("এই প্ল্যানে সবার সব পুষ্টি পূরণ হচ্ছে।","Every nutrient is covered for everyone in this plan."))+
   (extra>100?" "+t("প্রায় ","About ")+money(extra)+t(" বাড়তি থাকছে, বৈচিত্র্য, ফল বা পছন্দের খাবারে খরচ করতে পারেন।"," extra remains, spend it on variety, fruit or favourites."):"")+"</div>"}
- else{const gaps=rows.filter(([k])=>a.pcts[k]<95);
+ else{const gaps=rows.filter(([k])=>!["satFat","sodium"].includes(k)&&a.coverage[k]>=0.8&&a.pcts[k]<95);
   h+='<div class="amber-box mt">'+t("এই প্ল্যানে যা কম পড়ছে: ","Short in this plan: ")+gaps.map(([k,label])=>label+" "+bnNum(a.pcts[k])+"%").join(", ")+"</div>";
   for(const [k,label] of gaps.slice(0,3)){const gap=a.target[k]-a.planned[k];
    const fixes=nutrientFixes(k,gap,a.factor,familyAllergies(),familyExcludedFoods(),S.diet,priceOf,tier.id);
    if(fixes.length)h+='<p class="mt"><b>'+label+t(" পূরণের সস্তা উপায়: ",", cheapest fix: ")+"</b>"+fixes.map(f=>esc(langName(f.food))+" "+nutriBtn("food",f.food.id)+" "+t("জনপ্রতি দিনে","per person/day")+" "+qtyLabel(f.food,f.gramsPerDay)+(f.partial?t(" (আংশিক পূরণ হবে)"," (partial fix)"):"")+" ("+t("মাসে প্রায় ","about ")+money(f.extraMonthlyCost)+t("/মাস)",")/month")).join(" · ")+"</p>"}
   }
  h+='<details class="coll"><summary>'+icon("basket",20)+t("30 দিনের প্ল্যানের খাবার তালিকা","Food list for the 30-day plan")+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
- '<table>'+basket.items.map(i=>'<tr><td><b>'+esc(langName(i.food))+'</b> '+nutriBtn("food",i.food.id)+'</td><td class="num">'+qtyLabelBuy(i.food,i.needGrams)+'</td><td class="num">'+money(i.needCost)+"</td></tr>").join("")+
- basket.spices.filter(x=>x.needGrams>1).map(x=>'<tr><td>'+esc(langName(spiceById(x.spiceId)))+'</td><td class="num">'+bnNum(Math.round(x.needGrams))+'g</td><td class="num">'+money(x.needCost)+"</td></tr>").join("")+
- '<tr><td><b>'+t("প্ল্যানের মোট খরচ","Total plan cost")+'</b></td><td></td><td class="num"><b>'+money(basket.totalNeed)+"</b></td></tr>"+
- (basket.total<basket.totalNeed-1?'<tr><td>'+t("ঘরের বাজারের মজুদ বাদে কিনতে হবে","To buy after home-bazaar stock")+'</td><td></td><td class="num">'+money(basket.total)+"</td></tr>":"")+"</table></details></div>";
+ '<table>'+basket.items.map(i=>'<tr><td><b>'+esc(langName(i.food))+'</b> '+nutriBtn("food",i.food.id)+
+  '<div class="sub">'+t("লাগবে ","Need ")+qtyLabel(i.food,i.needGrams)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams)+
+  " · "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" · "+t("বাকি থাকবে ","leftover ")+qtyLabel(i.food,i.leftoverGrams)+"</div></td>"+
+  '<td class="num">'+money(i.cost)+'<div class="sub">'+t("ব্যবহৃত ","used ")+money(i.needCost)+"</div></td></tr>").join("")+
+ basket.spices.filter(x=>x.needGrams>1).map(x=>'<tr><td>'+esc(langName(spiceById(x.spiceId)))+
+  '<div class="sub">'+t("লাগবে ","Need ")+bnNum(Math.round(x.needGrams))+"g · "+t("ঘরে ","stock ")+bnNum(Math.round(x.stockGrams))+
+  "g · "+t("কিনুন ","buy ")+bnNum(Math.round(x.buyGrams))+"g · "+t("বাকি ","leftover ")+bnNum(Math.round(x.leftoverGrams))+"g</div></td>"+
+  '<td class="num">'+money(x.cost)+'<div class="sub">'+t("ব্যবহৃত ","used ")+money(x.needCost)+"</div></td></tr>").join("")+
+ '<tr><td><b>'+t("খাবারে ব্যবহৃত উপাদানের মোট খরচ","Total ingredient cost used")+'</b></td><td class="num"><b>'+money(basket.totalNeed)+"</b></td></tr>"+
+ '<tr><td>'+t("ঘরের মজুদ বাদে প্যাকেট কিনতে খরচ","Purchase-pack cost after stock")+'</td><td class="num">'+money(basket.total)+"</td></tr></table></details></div>";
  return h}
 function bestOptionsSection(budget){const tier=tierOf(budget);
  const row=(ic,title,allIds,note)=>{const ids=allIds.filter(id=>foodAllowed(foodById(id),familyAllergies(),familyExcludedFoods(),S.diet));return '<div class="mt"><div class="row"><div class="ic">'+icon(ic,22)+'</div><h3 class="grow">'+title+"</h3></div>"+
@@ -6282,11 +6731,11 @@ function homeBazaarPage(){
    h+='<h3 class="mt" style="--cat:'+seg.color+'">'+icon(seg.icon,20)+" "+esc(langName(seg))+"</h3><ul class=\"list\">"+
     items.map(n=>{const key="today:"+n.food.id;const done=!!S.checked[key];
      return '<li><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+' aria-label="'+escAttr(langName(n.food))+" "+t("কিনেছি","bought")+'"><div class="ic" style="--cat:'+foodCategoryById(categoryOfFoodId(n.food.id)).color+'">'+icon(n.food.icon,22)+'</div><div class="grow"><b style="'+(done?"text-decoration:line-through;opacity:.6":"")+'">'+esc(langName(n.food))+'</b><div class="sub">'+
-     (n.stockGrams>1?t("ঘরের বাজারে আছে ","In home bazaar ")+qtyLabel(n.food,n.stockGrams)+" · "+t("মোট লাগবে ","total need ")+qtyLabel(n.food,n.needGrams)+" · <b>"+t("কিনতে হবে ","to buy ")+qtyLabelBuy(n.food,n.missingGrams)+"</b>"
-      :t("মোট লাগবে ","Total need ")+qtyLabel(n.food,n.needGrams)+" · "+t("ঘরের বাজারে নেই","none at home"))+'</div><div class="mt">'+nutriBtn("food",n.food.id)+'</div></div><span class="badge '+(n.status==="low"?"amber":"red")+'">'+t("কিনুন ","Buy ")+qtyLabelBuy(n.food,n.missingGrams)+"</span></li>"}).join("")+
+     (n.stockGrams>1?t("ঘরের বাজারে আছে ","In home bazaar ")+qtyLabel(n.food,n.stockGrams)+" · "+t("মোট লাগবে ","total need ")+qtyLabel(n.food,n.needGrams)+" · <b>"+t("কিনতে হবে ","to buy ")+qtyLabel(n.food,n.buyGrams)+"</b>"
+      :t("মোট লাগবে ","Total need ")+qtyLabel(n.food,n.needGrams)+" · "+t("ঘরের বাজারে নেই","none at home"))+'</div><div class="mt">'+nutriBtn("food",n.food.id)+'</div></div><span class="badge '+(n.status==="low"?"amber":"red")+'">'+t("কিনুন ","Buy ")+qtyLabel(n.food,n.buyGrams)+"</span></li>"}).join("")+
     spices.map(n=>{const key="today:spice:"+n.spiceId;const done=!!S.checked[key];
      return '<li><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+' aria-label="'+escAttr(langName(spiceById(n.spiceId)))+" "+t("কিনেছি","bought")+'"><div class="ic">'+icon("spice",22)+'</div><div class="grow"><b style="'+(done?"text-decoration:line-through;opacity:.6":"")+'">'+esc(langName(spiceById(n.spiceId)))+'</b><div class="sub">'+
-     (n.stockGrams>1?t("ঘরের বাজারে আছে ","In home bazaar ")+bnNum(Math.round(n.stockGrams))+"g · "+t("মোট লাগবে ","total need ")+bnNum(Math.round(n.needGrams))+"g · <b>"+t("কিনতে হবে ","to buy ")+bnNum(Math.round(n.missingGrams))+"g</b>"
+     (n.stockGrams>1?t("ঘরের বাজারে আছে ","In home bazaar ")+bnNum(Math.round(n.stockGrams))+"g · "+t("মোট লাগবে ","total need ")+bnNum(Math.round(n.needGrams))+"g · <b>"+t("কিনতে হবে ","to buy ")+bnNum(Math.round(n.buyGrams))+"g</b>"
       :t("লাগবে ","Need ")+tspText(n.needTsp,S.lang)+" · "+t("ঘরের বাজারে নেই","none at home"))+'</div></div><span class="badge red">'+t("কিনুন","Buy")+"</span></li>"}).join("")+"</ul>"}}
  if(missing.length||missingSpices.length)h+=bazaarBulkHtml("today");
  h+='<button class="btn secondary block" data-act="goto" data-v="bazaar">'+icon("basket",20)+t("পুরো বাজার তালিকা দেখুন, পরিমাণ ও দাম বদলানো যাবে","See full bazaar list, quantities and prices are editable")+"</button></div>";
@@ -6533,7 +6982,7 @@ function soloGoalCardHtml(){
  const delta=log.length>=2?Math.round((log[log.length-1].kg-log[0].kg)*10)/10:null;
  return '<div class="card hero"><div class="row"><div class="avatar">'+(m.photo?'<img src="'+escAttr(m.photo)+'" alt="">':icon("user",30))+'</div>'+
  '<div class="grow"><h2>'+icon("target",22)+t("আমার ডায়েট","My diet")+" · "+esc(m.name)+'</h2>'+
- '<p class="sub">'+t("লক্ষ্য: ","Goal: ")+t(GOAL_LABEL[m.goal][0],GOAL_LABEL[m.goal][1])+" · "+bnNum(tg.kcal)+" kcal/"+t("দিন","day")+" · "+t("প্রোটিন ","protein ")+bnNum(tg.protein)+"g"+
+ '<p class="sub">'+t("লক্ষ্য: ","Goal: ")+memberGoalLabel(m)+" · "+bnNum(tg.kcal)+" kcal/"+t("দিন","day")+" · "+t("প্রোটিন ","protein ")+bnNum(tg.protein)+"g"+
  (tg.bmi?" · BMI "+fmt1(tg.bmi):"")+'</p>'+
  '<p class="sub">'+t("ওজন ","Weight ")+bnNum(m.weightKg)+" "+t("কেজি","kg")+
  (delta!==null?" · "+t("শুরু থেকে ","since start ")+(delta>0?"+":"")+bnNum(delta)+" "+t("কেজি","kg")
@@ -6587,24 +7036,49 @@ const NEEDS=[
 const needLabel=id=>{const n=NEEDS.find(x=>x[0]===id);return n?t(n[2],n[3]):id};
 const memberNeeds=m=>Array.isArray(m.needs)?m.needs:[];
 const anyNeed=id=>S.members.some(m=>memberNeeds(m).includes(id)||(m.conditions||[]).includes(id));
-function needsRecipeScore(r){if(!r||r.empty)return 0;const ids=r.ingredients.map(i=>i.food);let sc=0;
+const needsScoreCache=new Map();
+function needsRecipeScore(r){if(!r||r.empty)return 0;
+ const cacheKey=r.id+"|"+memberSignature(S.members)+"|"+oilFoodId();
+ if(needsScoreCache.has(cacheKey))return needsScoreCache.get(cacheKey);
+ const ids=r.ingredients.map(i=>i.food);let sc=0;
+ const goals=new Set(S.members.map(m=>memberGoal(m)));
+ const cats=new Set(S.members.map(m=>memberCategory(m)));
  const proteinCount=ids.filter(id=>["fish","meat","eggdairy"].includes(categoryOfFoodId(id))||["masoor","mug","chola","soybean"].includes(id)).length;
- if(anyNeed("gym")||anyNeed("muscle")||anyNeed("athlete"))sc+=Math.min(4,proteinCount*1.5);
+ const n=recipeNutrients(r);const mult=mealMult(r);
+ const proteinPerMeal=n.protein/mult,fibrePerMeal=n.fibre/mult,calciumPerMeal=n.calcium/mult;
+ sc+=Math.min(2.5,proteinPerMeal/18)+Math.min(1.5,fibrePerMeal/6)+Math.min(3,calciumPerMeal/120);
+ if(ids.some(id=>["milk","doi","mola","puti","kachki","greens","palong","datashak","til"].includes(id)))sc+=1.5;
+ if(goals.has("muscle")||goals.has("athlete")||anyNeed("gym")||anyNeed("muscle")||anyNeed("athlete"))
+  sc+=Math.min(4,proteinCount*1.5)+Math.min(3,proteinPerMeal/10);
+ if(goals.has("weightgain"))sc+=Math.min(2,n.kcal/mult/450);
+ if(goals.has("fatloss")||anyNeed("fatloss")){
+  if(ids.some(id=>["greens","palong","shosha"].includes(id)))sc+=2;
+  sc+=Math.min(2,fibrePerMeal/5);
+  if(ids.includes("sugar"))sc-=3;
+  if(/pakora|beguni|peyaju|chop|singara|samosa/.test(r.id))sc-=3;
+ }
+ if(goals.has("aging")||cats.has("older")||anyNeed("elderly")){
+  if(ids.some(id=>["masoor","doi","milk","egg","mola","puti"].includes(id)))sc+=2;
+  if(/pakora|beguni|peyaju|chop/.test(r.id))sc-=2;
+ }
+ if(cats.has("child")||cats.has("adolescent")||anyNeed("childgrowth")){
+  if(ids.some(id=>["milk","egg","banana","peyara","doi","mola"].includes(id)))sc+=2;
+ }
+ if(goals.has("pregnancy")||anyNeed("pregnancy")){
+  if(ids.some(id=>["milk","doi","egg","greens","palong","mola","masoor"].includes(id)))sc+=2.5;
+  if(ids.includes("kolija")||ids.includes("pepe"))sc-=8;
+ }
+ if(goals.has("lactation")){
+  if(ids.some(id=>["milk","doi","egg","greens","palong","mola","masoor"].includes(id)))sc+=2.5;
+ }
  if(anyNeed("diabetes")){if(ids.some(id=>["masoor","mug","chola","greens","palong"].includes(id)))sc+=2;
   if(ids.includes("sugar"))sc-=4;
   const rice=(r.ingredients.find(i=>i.food==="rice")||{}).gramsPerPerson||0;if(rice>85)sc-=2}
  if(anyNeed("hypertension")&&ids.includes("sugar"))sc-=1;
  if(anyNeed("anemia")&&ids.some(id=>["greens","palong","mola","lebu","peyara","komla","masoor"].includes(id)))sc+=2;
- if(anyNeed("fatloss")){if(ids.some(id=>["greens","palong","shosha"].includes(id)))sc+=2;
-  if(ids.includes("sugar"))sc-=3;
-  if(/pakora|beguni|peyaju|chop|singara|samosa/.test(r.id))sc-=3}
  if(anyNeed("kidney")&&ids.some(id=>["beef","shrimp"].includes(id)))sc-=3;
- if(anyNeed("elderly")){if(ids.some(id=>["masoor","doi","milk","egg"].includes(id)))sc+=1;
-  if(/pakora|beguni|peyaju|chop/.test(r.id))sc-=2}
- if(anyNeed("childgrowth")&&ids.some(id=>["milk","egg","banana","peyara","doi"].includes(id)))sc+=2;
- if(anyNeed("pregnancy")){if(ids.some(id=>["milk","doi","egg","greens","palong"].includes(id)))sc+=2;
-  if(ids.includes("kolija"))sc-=5}
- return sc}
+ if(needsScoreCache.size>4000)needsScoreCache.clear();
+ needsScoreCache.set(cacheKey,sc);return sc}
 function needsHtml(){
  const title=t("ব্যক্তিগত চাহিদা","Personal needs");
  let h='<div class="card"><h2>'+icon("target",24)+title+"</h2>"+
@@ -6615,12 +7089,14 @@ function needsHtml(){
   "member-add",isSolo()?t("আমার প্রোফাইল যোগ করুন","Add my profile"):t("প্রথম সদস্য যোগ করুন","Add the first member"))+"</div>";
  h+=S.members.map(m=>{const tg=memberTargets(m);const sel=memberNeeds(m);
   return '<div class="card"><h2>'+icon(m.age<15?"baby":"user",24)+esc(m.name)+"</h2>"+
+   '<p class="sub">'+memberCategoryLabel(m)+" · "+memberGoalLabel(m)+"</p>"+
    '<div class="chips" role="group" aria-label="'+t("বাড়তি চাহিদা","Extra needs")+'">'+
    NEEDS.map(([id,ic,bn,en])=>'<button type="button" class="chip '+(sel.includes(id)?"on":"")+'" data-act="need-toggle" data-v="'+m.id+"|"+id+'" aria-pressed="'+sel.includes(id)+'">'+icon(ic,17)+t(bn,en)+"</button>").join("")+"</div>"+
    '<div class="budget-snapshot mt">'+
    '<div class="stat"><b>'+bnNum(tg.kcal)+'</b><span>'+t("ক্যালোরি / দিন","kcal / day")+"</span></div>"+
    '<div class="stat"><b>'+bnNum(tg.protein)+"g</b><span>"+t("প্রোটিন / দিন","protein / day")+" ("+bnNum(tg.proteinPerKg)+"g/"+t("কেজি","kg")+")</span></div>"+
    '<div class="stat"><b>'+bnNum(tg.carbs)+"g</b><span>"+t("কার্বোহাইড্রেট / দিন","carbs / day")+"</span></div>"+
+   '<div class="stat"><b>'+bnNum(tg.fat)+"g</b><span>"+t("ফ্যাট / দিন","fat / day")+"</span></div>"+
    '<div class="stat"><b>'+bnNum(tg.waterGlasses)+" "+t("গ্লাস","glasses")+'</b><span>'+t("পানি / দিন","water / day")+" ("+bnNum(tg.waterMl)+" ml)</span></div>"+
    '<div class="stat"><b>'+bnNum(tg.fibre)+"g</b><span>"+t("ফাইবার / দিন","fibre / day")+"</span></div>"+
    '<div class="stat"><b>'+bnNum(tg.saltMaxG)+"g</b><span>"+t("লবণের সীমা / দিন","salt limit / day")+"</span></div></div>"+
@@ -6960,11 +7436,50 @@ function recipePrefScore(r){if(!r||r.empty)return -99;const pf=prefs();let sc=0;
  if(/oven|bake|বেক/.test(name)&&!(pf.equipment||[]).includes("oven"))sc-=5;
  return sc+needsRecipeScore(r)}
 function nutrientStatus(pct){return pct>130?["excess",t("প্রয়োজনের চেয়ে বেশি","More than needed")]:pct>=95?["met",t("লক্ষ্য পূরণ হয়েছে","Target met")]:pct>=75?["slight",t("কিছুটা ঘাটতি","Slight gap")]:["big",t("বড় ঘাটতি","Big gap")]}
-const NUT_ROWS=()=>[["kcal",t("শক্তি (ক্যালোরি)","Energy (kcal)"),"#1493D6","kcal"],["protein",t("প্রোটিন","Protein"),"#07804A","g"],["calcium",t("ক্যালসিয়াম","Calcium"),"#0B6FA4","mg"],["iron",t("আয়রন","Iron"),"#DC2626","mg"],["fibre",t("ফাইবার","Fibre"),"#0FA35E","g"],["vitA",t("ভিটামিন A","Vitamin A"),"#0E9F8A","µg"],["vitC",t("ভিটামিন C","Vitamin C"),"#084E78","mg"]];
-function nutritionStatusHtml(a){return '<div class="nut-status">'+
- NUT_ROWS().map(([k,label,col,unit])=>{const pct=a.pcts[k];const[cls,st]=nutrientStatus(pct);
-  return '<div class="nut-status-row"><b>'+label+'</b><span class="status-pill status-'+cls+'">'+st+" · "+bnNum(pct)+'%</span><span class="sub">'+bnNum(Math.round(a.planned[k]))+" / "+bnNum(Math.round(a.target[k]))+" "+unit+'</span><span></span><span class="bar"><i style="width:'+Math.min(100,pct)+"%;background:"+col+'"></i></span></div>'}).join("")+"</div>"+
- '<p class="sub mt">'+t("এটি সাধারণ পুষ্টি-ধারণা, চিকিৎসা পরামর্শের বিকল্প নয়। ডায়াবেটিস, কিডনি, উচ্চ রক্তচাপ, অ্যানিমিয়া বা গর্ভাবস্থায় ডাক্তার/ডায়েটিশিয়ানের পরামর্শ নিন।","General nutrition guidance, not a substitute for medical advice. With diabetes, kidney disease, hypertension, anemia or pregnancy, consult a doctor/dietitian.")+"</p>"}
+const NUT_ROWS=()=>[
+ ["kcal",t("শক্তি (ক্যালোরি)","Energy (kcal)"),"#1493D6","kcal"],
+ ["protein",t("প্রোটিন","Protein"),"#07804A","g"],
+ ["carbs",t("কার্বোহাইড্রেট","Carbohydrate"),"#0B7A6E","g"],
+ ["fat",t("চর্বি","Fat"),"#E8A020","g"],
+ ["fibre",t("ফাইবার","Fibre"),"#0FA35E","g"],
+ ["calcium",t("ক্যালসিয়াম","Calcium"),"#0B6FA4","mg"],
+ ["iron",t("আয়রন","Iron"),"#DC2626","mg"],
+ ["vitA",t("ভিটামিন A","Vitamin A"),"#0E9F8A","µg"],
+ ["vitC",t("ভিটামিন C","Vitamin C"),"#084E78","mg"],
+ ["zinc",t("জিংক","Zinc"),"#0E7490","mg"],
+ ["magnesium",t("ম্যাগনেসিয়াম","Magnesium"),"#1493D6","mg"],
+ ["potassium",t("পটাশিয়াম","Potassium"),"#07804A","mg"],
+ ["sodium",t("সোডিয়াম (সর্বোচ্চ)","Sodium (maximum)"),"#DC2626","mg"],
+ ["satFat",t("স্যাচুরেটেড চর্বি (সর্বোচ্চ)","Saturated fat (maximum)"),"#E8A020","g"],
+ ["folate",t("ফোলেট","Folate"),"#0FA35E","µg"],
+ ["vitB1",t("ভিটামিন B1","Vitamin B1"),"#0B6FA4","mg"],
+ ["vitB2",t("ভিটামিন B2","Vitamin B2"),"#0B7A6E","mg"],
+ ["vitB12",t("ভিটামিন B12","Vitamin B12"),"#0E7490","µg"],
+ ["vitD",t("ভিটামিন D","Vitamin D"),"#E8A020","µg"]];
+function nutritionStatusHtml(a){
+ const rows=NUT_ROWS();
+ const fmt=(k,v)=>bnNum(k.startsWith("vitB")?Math.round(v*10)/10:Math.round(v));
+ const rowHtml=([k,label,col,unit])=>{
+  const pct=a.pcts[k]||0,coverage=a.coverage?a.coverage[k]:1;
+  const isMax=k==="sodium"||k==="satFat";
+  let cls,st;
+  if(coverage<0.8){cls="slight";st=t("তথ্য অসম্পূর্ণ","Data incomplete")}
+  else if(isMax){cls=pct<=100?"met":pct<=120?"slight":"excess";
+   st=pct<=100?t("সীমার মধ্যে","Within limit"):t("সীমার বেশি","Over limit")}
+  else [cls,st]=nutrientStatus(pct);
+  return '<div class="nut-status-row"><b>'+label+'</b><span class="status-pill status-'+cls+'">'+st+" · "+bnNum(pct)+'%</span>'+
+   '<span class="sub">'+fmt(k,a.planned[k]||0)+" / "+fmt(k,a.target[k]||0)+" "+unit+
+   (coverage<0.8?" · "+t("জানা তথ্য থেকে","from known data"):"")+'</span><span></span>'+
+   '<span class="bar"><i style="width:'+Math.min(100,pct)+"%;background:"+col+'"></i></span></div>'};
+ return '<p class="sub">'+t("জনপ্রতি দিনের গড়। প্রতিটি পুষ্টি আলাদা করে দেখানো হয়েছে।",
+   "Daily average per person. Every nutrient is shown separately.")+"</p>"+
+  '<div class="nut-status">'+rows.slice(0,9).map(rowHtml).join("")+"</div>"+
+  '<details class="coll mt"><summary>'+icon("chart",20)+
+   t("আরো পুষ্টি: জিংক, পটাশিয়াম, ভিটামিন B/D, ফোলেট","More nutrients: zinc, potassium, vitamins B/D, folate")+
+   '<span class="chev">'+icon("chevron",20)+"</span></summary>"+
+   '<div class="nut-status">'+rows.slice(9).map(rowHtml).join("")+"</div></details>"+
+  validationHtml(30)+
+  '<p class="sub mt">'+t("এটি সাধারণ পুষ্টি-ধারণা, চিকিৎসা পরামর্শের বিকল্প নয়। ডায়াবেটিস, কিডনি, উচ্চ রক্তচাপ, অ্যানিমিয়া বা গর্ভাবস্থায় ডাক্তার/পুষ্টিবিদের পরামর্শ নিন।","General nutrition guidance, not a substitute for medical advice. With diabetes, kidney disease, hypertension, anemia or pregnancy, consult a doctor/dietitian.")+"</p>"}
 function feedbackRowHtml(r){if(!r||r.empty)return"";const cur=(S.feedback||{})[r.id]||"";
  const opts=[["like",t("পছন্দ হয়েছে","Liked it")],["dislike",t("পছন্দ হয়নি","Did not like")],["again",t("আবার চাই","Show again")],["change",t("বদলাতে চাই","Change it")]];
  return '<div class="mt"><b>'+t("এই খাবার কেমন লাগল?","How was this meal?")+'</b><div class="feedback-row">'+
@@ -7009,7 +7524,10 @@ function reportsHtml(){const a7=planNutrition(7),a30=planNutrition(30);
   return '<div class="mt"><b>'+esc(m.name||t("সদস্য","Member"))+'</b><div class="week" role="img" aria-label="'+t("ওজনের চার্ট","Weight chart")+'">'+log.map(x=>'<div class="day"><span class="cnt">'+bnNum(x.kg)+'</span><span class="col" style="height:'+Math.max(12,Math.round(((+x.kg-min)/Math.max(1,max-min))*60)+14)+'px"></span><span class="lb">'+esc(String(x.date||"").slice(5))+"</span></div>").join("")+"</div></div>"}).join("");
  return '<div class="card">'+
  '<h3>'+t("সাপ্তাহিক পুষ্টি (7 দিন)","Weekly nutrition (7 days)")+"</h3>"+nutritionStatusHtml(a7)+
- '<h3 class="mt">'+t("মাসিক হিসাব (30 দিন)","Monthly (30 days)")+'</h3><p>'+t("প্ল্যানের আনুমানিক খরচ ","Estimated plan cost ")+"<b>"+money(a30.monthlyCost)+"</b> · "+t("বাজেট ","budget ")+"<b>"+budgetLabel()+"</b></p>"+
+ '<h3 class="mt">'+t("মাসিক হিসাব (30 দিন)","Monthly (30 days)")+'</h3><p>'+t("খাবারে ব্যবহৃত উপকরণের খরচ ","Ingredient cost used ")+"<b>"+money(a30.monthlyCost)+"</b> · "+
+ t("ঘরের বাজার বাদ দিয়ে প্যাকেট কিনতে ","Buying packs after home stock ")+"<b>"+money(a30.purchaseMonthlyCost)+"</b> · "+
+ t("বাজেট ","budget ")+"<b>"+budgetLabel()+"</b>"+
+ (budgetSet()&&a30.purchaseMonthlyCost>S.budget?' <span class="badge amber">'+t("বাজেটের বেশি","Over budget")+"</span>":"")+"</p>"+
  '<p class="sub">'+t("এ মাসে বাইরে খাওয়া ","Outside food this month ")+money(outsideMonth.reduce((x,o)=>x+(+o.cost||0),0))+" · "+t("লেখা আসল খরচ ","logged actual spend ")+money(spend)+"</p>"+
  (weightRows?'<h3 class="mt">'+t("ওজনের অগ্রগতি","Weight progress")+"</h3>"+weightRows:'<p class="sub mt">'+t("ওজন লিখলে চার্ট আসবে।","Log weight to see the chart.")+"</p>")+
  '<h3 class="mt">'+t("খাবারের ইতিহাস","Meal history")+"</h3>"+
@@ -7291,10 +7809,26 @@ function renderHome(){
  return h}
 
 // ---- family ----
+function memberCategoryLabel(m){const c=memberCategory(m);
+ const labels={"adult-male":["প্রাপ্তবয়স্ক পুরুষ","Adult male"],"adult-female":["প্রাপ্তবয়স্ক মহিলা","Adult female"],
+  pregnant:["গর্ভবতী","Pregnant"],lactating:["দুগ্ধদানকারী মা","Breastfeeding mother"],
+  infant:["শিশু (১ বছরের নিচে)","Infant (under 1)"],child:["শিশু","Child"],
+  adolescent:["কিশোর/কিশোরী","Adolescent"],older:["বয়স্ক","Older adult"]};
+ let out=t(labels[c][0],labels[c][1]);
+ if(c==="pregnant")out+=" · "+t({t1:"প্রথম ৩ মাস",t2:"মাঝের ৩ মাস",t3:"শেষ ৩ মাস"}[m.pregnancy]||"","trimester "+({t1:1,t2:2,t3:3}[m.pregnancy]||""));
+ if(c==="lactating")out+=" · "+t({"0-6":"বাচ্চা ০–৬ মাস","6-12":"বাচ্চা ৬–১২ মাস","12+":"বাচ্চা ১২ মাসের বেশি"}[m.lactationStage||"0-6"],
+  {"0-6":"baby 0-6 months","6-12":"baby 6-12 months","12+":"baby over 12 months"}[m.lactationStage||"0-6"]);
+ return out}
+function memberGoalLabel(m){const g=memberGoal(m);
+ const map={maintenance:"general",fatloss:"fatloss",weightgain:"weightgain",muscle:"strength",athlete:"athlete",aging:"aging"};
+ if(g==="growth")return t("বৃদ্ধি ও সুস্থ বিকাশ","Growth and healthy development");
+ if(g==="pregnancy")return t("মা ও বাচ্চার পুষ্টি","Mother and baby nutrition");
+ if(g==="lactation")return t("মা ও বুকের দুধের পুষ্টি","Mother and breastfeeding nutrition");
+ const label=GOAL_LABEL[map[g]||"general"]||GOAL_LABEL.general;
+ return t(label[0],label[1])}
 function memberCard(m){const tg=memberTargets(m);
  return '<div class="card"><div class="row"><div class="avatar">'+(m.photo?'<img src="'+escAttr(m.photo)+'" alt="">':icon(m.age<15?"baby":"user",30))+'</div>'+
- '<div class="grow"><h3>'+esc(m.name)+'</h3><p class="sub">'+bnNum(m.age)+" "+t("বছর","years")+" · "+(m.gender==="male"?t("পুরুষ","Male"):t("মহিলা","Female"))+" · "+t(GOAL_LABEL[m.goal][0],GOAL_LABEL[m.goal][1])+
- (m.pregnancy!=="none"?" · "+t("গর্ভাবস্থা","Pregnant"):"")+(m.breastfeeding?" · "+t("বুকের দুধ খাওয়াচ্ছেন","Breastfeeding"):"")+"</p>"+
+ '<div class="grow"><h3>'+esc(m.name)+'</h3><p class="sub">'+bnNum(m.age)+" "+t("বছর","years")+" · "+memberCategoryLabel(m)+" · "+memberGoalLabel(m)+"</p>"+
  ((m.dislikes||[]).length?'<p class="sub"><span class="badge warn-badge">'+icon("warn",13)+" "+t("অপছন্দ","Dislikes")+": "+esc(memberDislikeNames(m).join(", "))+"</span></p>":"")+
  ((m.allergies||[]).length?'<p class="sub"><span class="badge amber">'+t("অ্যালার্জি","Allergies")+": "+esc(m.allergies.map(id=>langName(ALLERGENS.find(a=>a.id===id)||{bn:id,en:id})).join(", "))+"</span></p>":"")+
  "</div></div>"+
@@ -7355,8 +7889,12 @@ function renderDashboard(m){const tg=memberTargets(m);const mine=planNutrition(7
   :t("প্রতিদিন 30 মিনিট দ্রুত হাঁটা, সপ্তাহে 2 দিন হালকা শক্তির ব্যায়াম, ঘুম 7-9 ঘণ্টা।","30 minutes brisk walking daily, light strength twice a week, 7-9 hours sleep.");
  return '<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+esc(m.name)+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+
  '<div class="card"><div class="row"><div class="avatar">'+(m.photo?'<img src="'+escAttr(m.photo)+'" alt="">':icon(m.age<15?"baby":"user",30))+'</div><div class="grow"><h3>'+esc(m.name)+'</h3><p class="sub">'+bnNum(m.age)+" "+t("বছর","years")+" · "+bnNum(m.heightCm)+"cm · "+bnNum(m.weightKg)+"kg"+(tg.bmi?" · BMI "+fmt1(tg.bmi):" · "+t("শিশুর জন্য BMI নয়, বৃদ্ধির ধারা দেখুন","No adult BMI for children, track growth"))+"</p>"+
- '<p class="sub">'+t("লক্ষ্য: ","Goal: ")+t(GOAL_LABEL[m.goal][0],GOAL_LABEL[m.goal][1])+"</p></div></div>"+
+ '<p class="sub">'+memberCategoryLabel(m)+" · "+t("লক্ষ্য: ","Goal: ")+memberGoalLabel(m)+"</p></div></div>"+
  '<div class="grid3 mt"><div class="stat"><b>'+bnNum(tg.kcal)+'</b><span>kcal/'+t("দিন","day")+'</span></div><div class="stat"><b>'+bnNum(tg.protein)+'g</b><span>'+t("প্রোটিন","protein")+'</span></div><div class="stat"><b>'+fmt1(water)+'L</b><span>'+t("পানি","water")+"</span></div></div>"+
+ (tg.bmr?'<p class="sub mt">BMR '+bnNum(tg.bmr)+" kcal · "+t("পরিশ্রমের মাত্রা (PAL) ","Activity (PAL) ")+fmt1(tg.pal)+" · TDEE "+bnNum(tg.tdee)+" kcal · "+
+   t("কার্ব ","Carbs ")+bnNum(tg.carbs)+"g · "+t("ফ্যাট ","Fat ")+bnNum(tg.fat)+"g</p>"
+  :'<p class="sub mt">'+t("বয়স অনুযায়ী ক্যালোরি ধরা হয়েছে; প্রাপ্তবয়স্কদের BMI/BMR এখানে ব্যবহার হয়নি।","Calories follow the age reference; adult BMI/BMR is not used here.")+
+   " "+t("কার্ব ","Carbs ")+bnNum(tg.carbs)+"g · "+t("ফ্যাট ","Fat ")+bnNum(tg.fat)+"g</p>")+
  '<table class="mt"><tr><td>'+t("ক্যালসিয়াম","Calcium")+'</td><td class="num">'+bnNum(tg.calcium)+'mg</td><td class="num">'+bnNum(mp.calcium)+'%</td></tr>'+
  '<tr><td>'+t("আয়রন","Iron")+'</td><td class="num">'+bnNum(tg.iron)+'mg</td><td class="num">'+bnNum(mp.iron)+'%</td></tr>'+
  '<tr><td>'+t("ফাইবার","Fibre")+'</td><td class="num">'+bnNum(tg.fibre)+'g</td><td class="num">'+bnNum(mp.fibre)+'%</td></tr>'+
@@ -7464,13 +8002,16 @@ function measureText(f,g){const cup=(per)=>{const c=Math.round(g/per*2)/2;return
  if(f.id==="onion")return " · "+t("প্রায়","about")+" "+bnNum(Math.max(1,Math.round(g/70)))+" "+t("টি মাঝারি","medium");
  if(f.id==="banana"||f.id==="lebu"||f.id==="narkel"||f.id==="anaras")return "";
  return ""}
-function portionText(r,m){const pf=portionFactor(m);
- const diabetic=(m.conditions||[]).includes("diabetes");
- const parts=effectiveIngredients(r,oilFoodId()).filter(i=>!["spices","oil","salt","onion","sugar"].includes(i.food)&&foodById(i.food)).slice(0,3)
-  .map(i=>{let g=i.gramsPerPerson*pf;
-   if(diabetic&&["rice","potato","atta","maida"].includes(i.food))g*=0.7;
-   if(diabetic&&["greens","palong","datashak","masoor","mug"].includes(i.food))g*=1.3;
-   return esc(langName(foodById(i.food)))+" "+qtyLabel(foodById(i.food),g)});
+function portionText(r,m){
+ const parts=effectiveIngredients(r,oilFoodId())
+  .filter(i=>!["spices","oil","mustard-oil","olive-oil","sunflower-oil","ghee","salt","onion","sugar"].includes(i.food)&&foodById(i.food))
+  .slice(0,4)
+  .map(i=>{const f=foodById(i.food);
+   const raw=i.gramsPerPerson*memberIngredientFactor(m,f);
+   const cooked=cookedGramsForEdible(f,raw);
+   const cookedText=Math.abs(cooked-raw)>Math.max(8,raw*0.15)
+     ?" ("+t("রান্না হলে প্রায় ","cooked about ")+qtyLabel(f,cooked)+")":"";
+   return esc(langName(f))+" "+t("কাঁচা ","raw ")+qtyLabel(f,raw)+cookedText});
  return parts.join(" · ")}
 function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+t("রেসিপি","Recipe")+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+recipeCard(r||EMPTY_RECIPE);
  const factor=headFactor()*mealMult(r);const proc=detailedProcess(r,factor);const cookedToday=!!(S.cooked&&S.cooked[todayStr()+":"+r.id]);
@@ -7489,8 +8030,8 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
   '<div class="stat"><b>'+fmt1(n.protein/mealMult(r))+'<small>g</small></b><span>'+t("প্রোটিন, জনপ্রতি প্রতি বেলা","Protein per person, per meal")+'</span></div>'+
   '<div class="stat"><b>'+money(recipeCostPerPersonMeal(r))+'</b><span>'+t("খরচ, জনপ্রতি প্রতি বেলা","Cost per person, per meal")+'</span></div></div>'+
   '<p class="sub mt">'+(r.slot==="main"
-    ?t("দুপুর + রাত মিলিয়ে মোট খরচ ","Total cost for lunch + dinner: ")+"<b>"+money(recipeCost(r,headFactor()))+"</b>"+t(", জনপ্রতি দুই বেলায় ","; per person for both meals ")+bnNum(Math.round(n.kcal))+" kcal"
-    :(isSolo()?t("আপনার মোট খরচ ","Your total cost: "):t("সবার মোট খরচ ","Total cost for everyone: "))+"<b>"+money(recipeCost(r,headFactor()))+"</b>")+"</p></div>"+
+    ?t("দুপুর + রাত মিলিয়ে মোট খরচ ","Total cost for lunch + dinner: ")+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>"+t(", জনপ্রতি দুই বেলায় ","; per person for both meals ")+bnNum(Math.round(n.kcal))+" kcal"
+    :(isSolo()?t("আপনার মোট খরচ ","Your total cost: "):t("সবার মোট খরচ ","Total cost for everyone: "))+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>")+"</p></div>"+
   (dislikeWarnings(r).length?'<div class="alert-box">'+icon("warn",20)+" <b>"+t("সতর্কতা: অপছন্দের খাবার আছে","Warning: contains a disliked food")+"</b><br>"+
    dislikeWarnings(r).map(w=>esc(w.member.name)+" "+t("অপছন্দ করেন","dislikes")+": <b>"+esc(w.foods.map(f=>langName(f)).join(", "))+"</b>").join("<br>")+
    '<br>'+(isSolo()?t("এই রেসিপি আপনার প্ল্যান ও বাজার তালিকায় আসবে না। অন্য রেসিপি বেছে নিন, অথবা আপনার অপছন্দ বদলান (প্রোফাইল → বদলান)।","This recipe stays out of your plan and bazaar list. Pick another recipe, or change your dislikes (Profile → Edit)."):t("এই রেসিপি প্ল্যান ও বাজার তালিকায় আসবে না। অন্য রেসিপি বেছে নিন, অথবা সদস্যের অপছন্দ বদলান (সেটিংস → সদস্য)।","This recipe stays out of plans and the bazaar list. Pick another recipe, or change the member's dislikes (Settings → Members)."))+"</div>":"");
@@ -7502,13 +8043,26 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
  if(hasCondition("diabetes"))h+='<div class="amber-box">'+icon("leaf",17)+" "+(isSolo()?t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে আপনার পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in your portion below."):t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে প্রতিজনের পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in the per-member portions below."))+"</div>";
  if(hasCondition("hypertension"))h+='<div class="amber-box">'+icon("leaf",17)+" "+t("উচ্চ রক্তচাপ থাকলে লবণ কমানো হয়েছে (দিনে সর্বোচ্চ 3 গ্রাম লক্ষ্য)।","Salt is reduced for high blood pressure (target max 3g/day).")+"</div>";
  h+='<div class="card"><button type="button" class="btn secondary block nutri-wide" data-nutri="recipe:'+r.id+'">'+icon("chart",20)+t("এই খাবারের পুষ্টি তথ্য দেখুন","See this dish's nutrition")+"</button></div>";
- h+='<div class="card"><h2>'+icon("basket",24)+t("কী কী লাগবে, কতটুকু","What you need, and how much")+'</h2><div class="ing-list">'+
-  ings.filter(i=>foodById(i.food)).map(i=>{const f=foodById(i.food);const g=i.gramsPerPerson*factor;const stock=stockGrams(i.food);
+ const aggItems=aggregateRecipeIngredients([r],{members:S.members,guests:guestsToday()}).items.filter(i=>!i.isSpice);
+ const recipeIssues=validateRecipe(r).filter(i=>i.level==="warn");
+ h+='<div class="card"><h2>'+icon("basket",24)+t("কী কী লাগবে, কতটুকু","What you need, and how much")+'</h2>'+
+  '<p class="sub">'+(isSolo()?t("আপনার জন্য মোট পরিমাণ","Total amount for you"):t("সবার জন্য মোট পরিমাণ","Total amount for everyone"))+
+  (r.slot==="main"?t(" (দুপুর + রাত)"," (lunch + dinner)"):"")+" · "+
+  t("কাঁচা পরিমাণ রান্নার জন্য, কেনার পরিমাণ হাড়/খোসাসহ","raw amount is for cooking, buying amount includes bone/peel")+"</p>"+
+  (recipeIssues.length?'<div class="amber-box mt">'+icon("warn",17)+" "+recipeIssues.map(i=>esc(t(i.bn,i.en))).join(" · ")+"</div>":"")+
+  '<div class="ing-list">'+
+  aggItems.map(item=>{const f=item.food;const stock=stockForItem(item);
+   const plan=purchasePlanFor(f,item.needGrams,stock);
    const who=S.members.filter(m=>(m.dislikes||[]).includes(f.id));
+   const cookedText=Math.abs(item.cookedGrams-item.edibleGrams)>Math.max(15,item.edibleGrams*0.15)
+     ?" · "+t("রান্না হলে প্রায় ","cooked about ")+qtyLabel(f,item.cookedGrams):"";
+   const buyText=Math.abs(item.needGrams-item.edibleGrams)>Math.max(5,item.edibleGrams*0.08)
+     ?" · "+t("কেনার হিসাব ","buying amount ")+qtyLabel(f,item.needGrams):"";
    return '<div class="ing-row"><div class="ing-top"><span class="ing-ic" style="--cat:'+foodCategoryById(categoryOfFoodId(f.id)).color+'">'+icon(f.icon,18)+'</span><b>'+esc(langName(f))+"</b>"+nutriBtn("food",f.id)+"</div>"+
     (who.length?'<div class="ing-note"><span class="badge warn-badge">'+icon("warn",12)+" "+esc(who.map(m=>m.name).join(", "))+" "+t("এটা অপছন্দ করেন","dislike this")+"</span></div>":"")+
-    '<div class="ing-qty"><b>'+qtyLabel(f,g)+"</b>"+esc(measureText(f,g))+"</div>"+
-    '<div class="ing-note">'+t("ঘরে আছে ","At home: ")+qtyLabel(f,stock)+(stock+1<g?' · <span class="badge red">'+t("কিনতে হবে","Need to buy")+"</span>":"")+"</div></div>"}).join("")+"</div>"+
+    '<div class="ing-qty"><b>'+t("কাঁচা ","Raw ")+qtyLabel(f,item.edibleGrams)+"</b>"+esc(measureText(f,item.edibleGrams))+cookedText+buyText+"</div>"+
+    '<div class="ing-note">'+t("ঘরে আছে ","At home: ")+qtyLabel(f,stock)+
+    (plan.missingGrams>1?' · <span class="badge red">'+t("কিনুন ","Buy ")+qtyLabel(f,plan.buyGrams)+"</span>":"")+"</div></div>"}).join("")+"</div>"+
   '<h3 class="mt">'+t("তেল, লবণ, পানি ও মশলা","Oil, salt, water & spices")+'</h3><div class="ing-list">'+
   proc.quantities.map(q=>'<div class="ing-row"><div class="ing-top">'+icon(q.icon,18)+"<b>"+esc(S.lang==="bn"?q.labelBn:q.labelEn)+"</b></div>"+
    '<div class="ing-qty"><b>'+esc(S.lang==="bn"?q.valueBn:q.valueEn)+"</b></div>"+
@@ -7563,10 +8117,10 @@ function renderStorage(){const needs=todayNeeds(),spiceNeeds=todaySpiceNeeds();
  const allNeeds=[
   ...needs.map(n=>({key:n.food.id,name:langName(n.food),ic:n.food.icon,
     needText:qtyLabel(n.food,n.needGrams),haveText:qtyLabel(n.food,n.stockGrams),
-    buyText:qtyLabelBuy(n.food,n.missingGrams),status:n.status})),
+    buyText:qtyLabel(n.food,n.buyGrams),status:n.status})),
   ...spiceNeeds.map(n=>({key:"spice:"+n.spiceId,name:langName(spiceById(n.spiceId)),ic:"spice",
     needText:tspText(n.needTsp,S.lang),haveText:bnNum(Math.round(n.stockGrams))+"g",
-    buyText:bnNum(Math.round(n.missingGrams))+"g",status:n.status}))];
+    buyText:bnNum(Math.round(n.buyGrams))+"g",status:n.status}))];
  const missing=allNeeds.filter(n=>n.status==="buy");
  const low=allNeeds.filter(n=>n.status==="low");
  const have=allNeeds.filter(n=>n.status==="have");
@@ -7702,30 +8256,57 @@ function renderStorage(){const needs=todayNeeds(),spiceNeeds=todaySpiceNeeds();
 let lastBazaarItems={};
 function bazaarData(mode){
  let items,spices,budgetShare,overBudget=false;
- let covered=0;
+ let covered=0,coveredItems=[],coveredSpices=[];
  if(mode==="today"){const tn=todayNeeds(),ts=todaySpiceNeeds();
   covered=tn.filter(n=>n.missingGrams<=1).length+ts.filter(n=>n.missingGrams<=1).length;
-  items=tn.filter(n=>n.missingGrams>1).map(n=>({food:n.food,buyGrams:buyGramsPractical(n.food,n.missingGrams),needGrams:n.needGrams,stockGrams:n.stockGrams}));
-  spices=ts.filter(n=>n.missingGrams>1).map(n=>({...n,missingGrams:buySpiceGrams(n.missingGrams)}));
+  items=tn.filter(n=>n.missingGrams>1).map(n=>Object.assign({},n));
+  spices=ts.filter(n=>n.missingGrams>1).map(n=>Object.assign({},n));
+  coveredItems=tn.filter(n=>n.missingGrams<=1).map(n=>Object.assign({},n));
+  coveredSpices=ts.filter(n=>n.missingGrams<=1).map(n=>Object.assign({},n));
   budgetShare=effBudget()/30}
  else{const b=planBasket(mode==="weekly"?7:30);
   covered=b.items.filter(i=>i.buyGrams<=1).length+b.spices.filter(x=>x.missingGrams<=1).length;
-  items=b.items.filter(i=>i.buyGrams>1).map(i=>({food:i.food,buyGrams:i.buyGrams,needGrams:i.needGrams,stockGrams:i.stock}));
-  spices=b.spices.filter(x=>x.missingGrams>1).map(x=>({...x}));
+  items=b.items.filter(i=>i.buyGrams>1).map(i=>Object.assign({},i));
+  spices=b.spices.filter(x=>x.missingGrams>1).map(x=>Object.assign({},x));
+  coveredItems=b.items.filter(i=>i.buyGrams<=1).map(i=>Object.assign({},i));
+  coveredSpices=b.spices.filter(x=>x.missingGrams<=1).map(x=>Object.assign({},x));
   budgetShare=b.budgetShare}
- // user's own edits win: changed quantity, removed item, added item
+ // User edits win, but the need/stock/leftover maths stays visible and a
+ // manual quantity below the calculated need is flagged, never hidden.
  const edits=S.bazaarEdits||{};
  items=items.filter(i=>{const e=edits[mode+":"+i.food.id];if(e&&e.removed)return false;
    if(e&&e.grams>0){i.buyGrams=e.grams;i.edited=true}return true});
  spices=spices.filter(n=>{const e=edits[mode+":spice:"+n.spiceId];if(e&&e.removed)return false;
-   if(e&&e.grams>0){n.missingGrams=e.grams;n.edited=true}return true});
+   if(e&&e.grams>0){n.buyGrams=e.grams;n.edited=true}return true});
+ // Extra items merge into the same food row instead of duplicating it.
  for(const x of (S.bazaarExtra||[]).filter(x=>x.mode===mode)){
-  const food=foodById(x.foodId);if(food&&x.grams>0)items.push({food,buyGrams:x.grams,extraId:x.id,edited:true})}
- for(const i of items)i.cost=gramsToUnit(i.food,i.buyGrams)*priceOf(i.food);
- for(const n of spices)n.cost=n.missingGrams*spicePricePerGram(n.spiceId);
+  const food=foodById(x.foodId);if(!food||!(x.grams>0))continue;
+  let item=items.find(i=>i.food.id===food.id);
+  if(!item){
+   item={food,edibleGrams:0,needGrams:0,stockGrams:stockGrams(food.id),stock:stockGrams(food.id),
+    missingGrams:0,buyGrams:0,leftoverGrams:0,shortageGrams:0,needCost:0,extraOnly:true};
+   items.push(item);
+  }
+  item.buyGrams+=x.grams;
+  item.extraGrams=(item.extraGrams||0)+x.grams;
+  item.extraIds=[...(item.extraIds||[]),x.id];
+  item.extraId=item.extraIds[0];
+  item.edited=true;
+ }
+ for(const i of items){
+  i.leftoverGrams=Math.max(0,(i.stockGrams||0)+i.buyGrams-(i.needGrams||0));
+  i.shortageGrams=Math.max(0,(i.needGrams||0)-(i.stockGrams||0)-i.buyGrams);
+  i.cost=gramsToUnit(i.food,i.buyGrams)*priceOf(i.food);
+ }
+ for(const n of spices){
+  n.leftoverGrams=Math.max(0,(n.stockGrams||0)+n.buyGrams-(n.needGrams||0));
+  n.shortageGrams=Math.max(0,(n.needGrams||0)-(n.stockGrams||0)-n.buyGrams);
+  n.cost=n.buyGrams*spicePricePerGram(n.spiceId);
+ }
  const total=items.reduce((x,i)=>x+i.cost,0)+spices.reduce((x,i)=>x+i.cost,0);
+ const totalNeed=items.reduce((x,i)=>x+(i.needCost||0),0)+spices.reduce((x,i)=>x+(i.needCost||0),0);
  overBudget=budgetSet()&&mode!=="today"&&total>budgetShare;
- return{items,spices,total,overBudget,budgetShare,covered}}
+ return{items,spices,coveredItems,coveredSpices,total,totalNeed,overBudget,budgetShare,covered}}
 function bazaarBulkHtml(mode){
  const{items,spices}=bazaarData(mode);
  const keys=[...items.map(i=>mode+":"+i.food.id),...spices.map(n=>mode+":spice:"+n.spiceId)];
@@ -7739,10 +8320,10 @@ function bazaarBulkHtml(mode){
  h+='<div class="bazaar-stock-bar"><button class="btn block" data-act="bazaar-to-stock" data-v="'+mode+'">'+icon("check",20)+
   t("কেনা হয়েছে, ঘরে যোগ করুন","Bought, add home")+(pending?" ("+bnNum(pending)+")":"")+"</button></div>";
  return h}
-function bazaarListHtml(mode){const{items,spices,total,overBudget,budgetShare,covered}=bazaarData(mode);
+function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,total,overBudget,budgetShare,covered}=bazaarData(mode);
  lastBazaarItems={};
  for(const i of items)lastBazaarItems[mode+":"+i.food.id]={foodId:i.food.id,buyGrams:i.buyGrams};
- for(const n of spices)lastBazaarItems[mode+":spice:"+n.spiceId]={foodId:"spice:"+n.spiceId,buyGrams:n.missingGrams};
+ for(const n of spices)lastBazaarItems[mode+":spice:"+n.spiceId]={foodId:"spice:"+n.spiceId,buyGrams:n.buyGrams};
  const doneCount=items.filter(i=>S.checked[mode+":"+i.food.id]).length+spices.filter(n=>S.checked[mode+":spice:"+n.spiceId]).length;
  const totalCount=items.length+spices.length;
  let h=""+
@@ -7768,21 +8349,33 @@ function bazaarListHtml(mode){const{items,spices,total,overBudget,budgetShare,co
     catItems.map(i=>{const key=mode+":"+i.food.id;const done=!!S.checked[key];
      const qtyVal=Math.round(gramsToUnit(i.food,i.buyGrams)*100)/100;
      return '<li><div style="flex:1;min-width:0"><label class="check-row" style="margin:0;background:none;border:0;padding:6px 0"><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+'><span style="'+(done?"text-decoration:line-through;opacity:.6":"")+'"><b>'+esc(langName(i.food))+"</b>, "+qtyLabel(i.food,i.buyGrams)+
-     '<div class="sub">'+money(i.cost)+(i.needGrams&&i.buyGrams>i.needGrams+1?" · "+t("রান্নায় লাগবে ","cooking need ")+qtyLabel(i.food,i.needGrams):"")+(ownPrice(i.food.id)?" · "+t("আপনার দাম","your price"):"")+
-     (ownPrice(i.food.id)&&(priceOf(i.food)>i.food.refPrice*3||priceOf(i.food)<i.food.refPrice/3)?' <span class="badge amber">'+icon("warn",12)+t("দাম দেখুন","Check price")+"</span>":"")+"</div></span></label>"+
+     '<div class="sub">'+money(i.cost)+" · "+t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+" · "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" · "+t("বাকি থাকবে ","leftover ")+qtyLabel(i.food,i.leftoverGrams||0)+(i.extraGrams?" · "+t("নিজে যোগ ","added by you ")+qtyLabel(i.food,i.extraGrams):"")+(ownPrice(i.food.id)?" · "+t("আপনার দাম","your price"):"")+
+     (ownPrice(i.food.id)&&(priceOf(i.food)>i.food.refPrice*3||priceOf(i.food)<i.food.refPrice/3)?' <span class="badge amber">'+icon("warn",12)+t("দাম দেখুন","Check price")+"</span>":"")+
+     (i.shortageGrams>1?' <span class="badge amber">'+icon("warn",12)+t("প্রয়োজনের চেয়ে কম","Less than needed")+"</span>":"")+"</div></span></label>"+
      '<div class="bz-edit"><div class="fld"><label>'+t("পরিমাণ","Quantity")+" ("+unitLabel(i.food)+')</label><input id="bq-'+mode+"-"+i.food.id+'" type="number" min="0" step="any" inputmode="decimal" value="'+qtyVal+'"></div>'+
      '<div class="fld"><label>'+t("দাম","Price")+" (৳/"+unitLabel(i.food)+')</label><input id="bp-'+mode+"-"+i.food.id+'" type="number" min="0" step="any" inputmode="decimal" value="'+priceOf(i.food)+'"></div>'+
      nutriBtn("food",i.food.id)+'<button class="btn secondary small" data-act="bazaar-edit" data-v="'+mode+"|"+i.food.id+'">'+icon("edit",16)+t("বদলান","Change")+"</button>"+
-     (i.extraId?'<button class="btn secondary small" data-act="bazaar-extra-del" data-v="'+i.extraId+'">'+icon("trash",16)+t("বাদ দিন","Remove")+"</button>"
-      :'<button class="btn secondary small" data-act="bazaar-remove" data-v="'+mode+"|"+i.food.id+'">'+icon("trash",16)+t("বাদ দিন","Remove")+"</button>")+
+     (i.extraId?'<button class="btn secondary small" data-act="bazaar-extra-del" data-v="'+i.extraId+'">'+icon("trash",16)+t("নিজের যোগ বাদ","Remove added")+"</button>":"")+
+     ((i.needGrams||0)>0?'<button class="btn secondary small" data-act="bazaar-remove" data-v="'+mode+"|"+i.food.id+'">'+icon("trash",16)+t("বাদ দিন","Remove")+"</button>":"")+
      "</div></div></li>"}).join("")+
     (cat.id==="spice"?segSpices.map(n=>{const key=mode+":spice:"+n.spiceId;const done=!!S.checked[key];
-     return '<li><div style="flex:1;min-width:0"><label class="check-row" style="margin:0;background:none;border:0;padding:6px 0"><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+'><span style="'+(done?"text-decoration:line-through;opacity:.6":"")+'"><b>'+esc(langName(spiceById(n.spiceId)))+"</b>, "+bnNum(Math.round(n.missingGrams))+" "+t("গ্রাম","g")+
-     '<div class="sub">'+money(n.cost)+(n.needGrams&&n.missingGrams>n.needGrams+1?" · "+t("রান্নায় লাগবে ","cooking need ")+bnNum(Math.round(n.needGrams))+" "+t("গ্রাম","g"):"")+"</div></span></label>"+
-     '<div class="bz-edit"><div class="fld"><label>'+t("পরিমাণ (গ্রাম)","Quantity (grams)")+'</label><input id="bq-'+mode+"-spice-"+n.spiceId+'" type="number" min="0" step="any" inputmode="decimal" value="'+Math.round(n.missingGrams)+'"></div>'+
+     return '<li><div style="flex:1;min-width:0"><label class="check-row" style="margin:0;background:none;border:0;padding:6px 0"><input type="checkbox" data-check="'+escAttr(key)+'" '+(done?"checked":"")+'><span style="'+(done?"text-decoration:line-through;opacity:.6":"")+'"><b>'+esc(langName(spiceById(n.spiceId)))+"</b>, "+bnNum(Math.round(n.buyGrams))+" "+t("গ্রাম","g")+
+     '<div class="sub">'+money(n.cost)+" · "+t("লাগবে ","need ")+bnNum(Math.round(n.needGrams))+"g · "+t("ঘরে ","stock ")+bnNum(Math.round(n.stockGrams||0))+"g · "+t("কিনুন ","buy ")+bnNum(Math.round(n.buyGrams))+"g · "+t("বাকি থাকবে ","leftover ")+bnNum(Math.round(n.leftoverGrams||0))+"g"+
+     (n.shortageGrams>1?' <span class="badge amber">'+icon("warn",12)+t("প্রয়োজনের চেয়ে কম","Less than needed")+"</span>":"")+"</div></span></label>"+
+     '<div class="bz-edit"><div class="fld"><label>'+t("পরিমাণ (গ্রাম)","Quantity (grams)")+'</label><input id="bq-'+mode+"-spice-"+n.spiceId+'" type="number" min="0" step="any" inputmode="decimal" value="'+Math.round(n.buyGrams)+'"></div>'+
      '<button class="btn secondary small" data-act="bazaar-edit-spice" data-v="'+mode+"|"+n.spiceId+'">'+icon("edit",16)+t("বদলান","Change")+"</button>"+
      '<button class="btn secondary small" data-act="bazaar-remove" data-v="'+mode+"|spice:"+n.spiceId+'">'+icon("trash",16)+t("বাদ দিন","Remove")+"</button>"+
      "</div></div></li>"}).join(""):"")+"</ul>"}}
+ if(coveredItems.length||coveredSpices.length)
+  h+='<details class="coll mt"><summary>'+icon("check",19)+t("ঘরে যথেষ্ট আছে, কিনতে হবে না","Enough at home, no need to buy")+
+   ' <span class="cnt">'+bnNum(coveredItems.length+coveredSpices.length)+'</span><span class="chev">'+icon("chevron",20)+'</span></summary><ul class="list">'+
+   coveredItems.map(i=>'<li><div class="grow"><b>'+esc(langName(i.food))+'</b><div class="sub">'+
+    t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+
+    " · "+t("কিনুন ","buy ")+qtyLabel(i.food,0)+" · "+t("বাকি থাকবে ","leftover ")+qtyLabel(i.food,i.leftoverGrams||0)+"</div></div></li>").join("")+
+   coveredSpices.map(n=>'<li><div class="grow"><b>'+esc(langName(spiceById(n.spiceId)))+'</b><div class="sub">'+
+    t("লাগবে ","need ")+bnNum(Math.round(n.needGrams))+"g · "+t("ঘরে ","stock ")+bnNum(Math.round(n.stockGrams||0))+
+    "g · "+t("কিনুন ","buy ")+"0g · "+t("বাকি থাকবে ","leftover ")+bnNum(Math.round(n.leftoverGrams||0))+"g</div></div></li>").join("")+
+   "</ul></details>";
  h+='<div id="bz-add-'+mode+'" class="anchor mt" style="border-top:1px solid var(--border);padding-top:12px"><h3>'+icon("plus",20)+t("আরো যোগ করুন","Add something to the list")+"</h3>"+
  '<select id="bz-add-food" aria-label="'+t("কী কিনতে চান?","What do you want to buy?")+'">'+
  FOOD_CATEGORIES.map(cat=>'<optgroup label="'+escAttr(langName(cat))+'">'+FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id).map(f=>'<option value="'+f.id+'">'+esc(langName(f))+" ("+unitLabel(f)+")</option>").join("")+"</optgroup>").join("")+"</select>"+
@@ -7800,8 +8393,8 @@ function bazaarText(mode){const{items,spices,total}=bazaarData(mode);
   const segSpices=seg.id==="spice"?spices:[];
   if(!segItems.length&&!segSpices.length)continue;
   lines.push("",langName(seg)+":");
-  for(const i of segItems)lines.push("- "+langName(i.food)+", "+qtyLabel(i.food,i.buyGrams)+" ("+money(i.cost)+")"+(i.stockGrams>1?t(" [ঘরের বাজারে আছে "," [in home bazaar ")+qtyLabel(i.food,i.stockGrams)+"]":""));
-  for(const n of segSpices)lines.push("- "+langName(spiceById(n.spiceId))+", "+bnNum(Math.round(n.missingGrams))+" "+t("গ্রাম","g")+" ("+money(n.cost)+")")}
+  for(const i of segItems)lines.push("- "+langName(i.food)+", "+t("কিনুন ","buy ")+qtyLabel(i.food,i.buyGrams)+" ("+money(i.cost)+") · "+t("লাগবে ","need ")+qtyLabel(i.food,i.needGrams||0)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams||0)+" · "+t("বাকি ","leftover ")+qtyLabel(i.food,i.leftoverGrams||0));
+  for(const n of segSpices)lines.push("- "+langName(spiceById(n.spiceId))+", "+t("কিনুন ","buy ")+bnNum(Math.round(n.buyGrams))+"g ("+money(n.cost)+") · "+t("লাগবে ","need ")+bnNum(Math.round(n.needGrams))+"g · "+t("ঘরে ","stock ")+bnNum(Math.round(n.stockGrams||0))+"g · "+t("বাকি ","leftover ")+bnNum(Math.round(n.leftoverGrams||0))+"g")}
  lines.push("",t("মোট আনুমানিক: ","Estimated total: ")+money(total));
  return lines.join("\n")}
 function renderBazaar(section){const schedule=S.shopping==="daily"?t("প্রতিদিন কাঁচা বাজার, মাসে একবার শুকনা বাজার ও মশলা।","Fresh bazaar daily; dry goods and spices once a month.")
@@ -7898,8 +8491,10 @@ function memberTips(m){
    t("প্রতিদিন ডিম, দুধ ও শাক রাখুন; আয়রনের লক্ষ্য ","Keep egg, milk and greens daily; iron target ")+bnNum(tg.iron)+t("mg। কলিজা ও কাঁচা পেঁপে এড়িয়ে চলুন, ওজন কমানোর চেষ্টা করবেন না।","mg. Avoid liver and raw papaya, and do not try to lose weight."));
   add("walk",t("হালকা হাঁটা ও বিশ্রাম","Gentle walks and rest"),
    t("চিকিৎসকের পরামর্শ অনুযায়ী প্রতিদিন 20-30 মিনিট হালকা হাঁটুন, ঘুম ও বিশ্রামকে গুরুত্ব দিন।","Walk gently 20-30 minutes daily as your doctor advises; prioritise sleep and rest."))}
- if(m.breastfeeding)add("milk",t("দুধ খাওয়ানোর সময়","While breastfeeding"),
-  t("প্রতিদিন প্রায় 500 kcal বাড়তি লাগে। পানি বেশি খান, ডিম-দুধ-ডাল নিয়মিত রাখুন।","You need about 500 extra kcal a day. Drink more water and keep egg, milk and dal regular."));
+ if(m.breastfeeding){const extra={"0-6":500,"6-12":400,"12+":300}[m.lactationStage||"0-6"];
+  add("milk",t("দুধ খাওয়ানোর সময়","While breastfeeding"),
+  t("বাচ্চার বয়স অনুযায়ী প্রতিদিন প্রায় ","For your baby's age you need about ")+bnNum(extra)+
+  t(" kcal বাড়তি লাগে। পানি বেশি খান, ডিম-দুধ-ডাল নিয়মিত রাখুন।"," extra kcal a day. Drink more water and keep egg, milk and dal regular."))}
  if(cond.includes("diabetes"))add("warn",t("ডায়াবেটিস: ভাতের ভাগ কম","Diabetes: smaller rice share"),
   t("প্লেটে ভাত/আলু কম, শাক-সবজি ও ডাল বেশি রাখুন। মিষ্টি ও কোমল পানীয় এড়িয়ে চলুন, খাওয়ার পর 10 মিনিট হাঁটুন।","Less rice/potato on the plate, more greens and dal. Avoid sweets and soft drinks; walk 10 minutes after meals."));
  if(cond.includes("hypertension"))add("salt",t("উচ্চ রক্তচাপ: লবণ কম","High blood pressure: less salt"),
@@ -7927,10 +8522,15 @@ function memberTips(m){
    t("ভাতের ভাগ একটু কমিয়ে শাক-সবজি বাড়ান, ভাজাভুজি ও মিষ্টি কমান। সপ্তাহে 0.25-0.5 কেজির বেশি কমানোর চেষ্টা করবেন না।","Slightly less rice, more vegetables; cut fried food and sweets. Aim to lose no more than 0.25-0.5kg a week."));
   else add("scale",t("BMI "+fmt1(tg.bmi)+", ওজন বেশি","BMI "+fmt1(tg.bmi)+", obese range"),
    t("ধীরে ধীরে ওজন কমান: ভাত কম, প্রোটিন ও শাক বেশি, প্রতিদিন হাঁটা। চিকিৎসকের পরামর্শ নেওয়া ভালো।","Lose weight gradually: less rice, more protein and greens, walk daily. A doctor's advice is worthwhile."))}
- if(m.goal==="strength"&&m.age>=15)add("muscle",t("শক্তি ও পেশির জন্য প্রোটিন","Protein for strength and muscle"),
+ if((m.goal==="strength"||memberGoal(m)==="muscle")&&m.age>=15)add("muscle",t("শক্তি ও পেশির জন্য প্রোটিন","Protein for strength and muscle"),
   t("দিনে প্রোটিন লক্ষ্য ","Daily protein target ")+bnNum(tg.protein)+t("g, প্রতিবেলায় ডিম/মাছ/মুরগি/ডাল রাখুন, ওয়ার্কআউটের পর প্রোটিন খান, ঘুম 7-9 ঘণ্টা।","g, protein at every meal, eat protein after workouts, sleep 7-9 hours."));
  if(m.goal==="fatloss"&&m.age>=18&&!(m.pregnancy!=="none"||m.breastfeeding))add("target",t("চর্বি কমাতে","For fat loss"),
   t("প্রোটিন বেশি রাখলে ক্ষুধা কম লাগে। প্লেটের অর্ধেক শাক-সবজি, ভাত এক-চতুর্থাংশ। না খেয়ে থাকবেন না।","More protein keeps hunger down. Half the plate greens, a quarter rice. Do not starve."));
+ if(memberGoal(m)==="athlete")add("run",t("খেলাধুলা ও ট্রেনিং","Sport and training"),
+  t("ট্রেনিংয়ের আগে কার্বোহাইড্রেট, পরে প্রোটিন খান। দিনে প্রোটিন লক্ষ্য ","Carbohydrate before training, protein after. Daily protein target ")+bnNum(tg.protein)+
+  t("g। পানি ও লবণ ঠিকমতো নিন, ঘুম 7-9 ঘণ্টা।","g. Keep water and salt up, sleep 7-9 hours."));
+ if(memberGoal(m)==="aging")add("heart",t("সুস্থ বয়সের জন্য","For healthy aging"),
+  t("প্রতিবেলায় প্রোটিন রাখুন যাতে পেশি না কমে। ক্যালসিয়াম ও ভিটামিন D-এর জন্য ছোট মাছ, দুধ ও রোদ দরকার।","Protein at every meal protects muscle. Small fish, milk and sunlight support calcium and vitamin D."));
  if(m.goal==="weightgain"&&m.age>=15)add("flame",t("ওজন বাড়াতে","For weight gain"),
   t("প্রতিবেলায় একটু বেশি খান; দুধ, কলা, বাদাম ও ডিম যোগ করুন। শুধু মিষ্টি-ভাজা দিয়ে ওজন বাড়াবেন না।","Eat a little more at each meal; add milk, banana, nuts and egg. Do not gain on sweets and fried food alone."));
  if(m.activity==="low"&&m.age>=15)add("sit",t("কম সক্রিয়, নড়াচড়া বাড়ান","Low activity, move more"),
@@ -7974,7 +8574,7 @@ function memberTipsHtml(m){
  const tips=memberTips(m);const tg=memberTargets(m);
  return '<div class="card" id="tip-member-panel"><div class="row"><div class="avatar">'+(m.photo?'<img src="'+escAttr(m.photo)+'" alt="">':icon(m.age<15?"baby":"user",30))+"</div>"+
  '<div class="grow"><h2>'+esc(m.name)+t("-এর পরামর্শ","'s advice")+"</h2>"+
- '<p class="sub">'+bnNum(m.age)+" "+t("বছর","years")+" · "+t(GOAL_LABEL[m.goal][0],GOAL_LABEL[m.goal][1])+
+ '<p class="sub">'+bnNum(m.age)+" "+t("বছর","years")+" · "+memberGoalLabel(m)+
  (tg.bmi?" · BMI "+fmt1(tg.bmi):m.age<18?" · "+t("শিশু/কিশোর, প্রাপ্তবয়স্ক BMI নয়","child/teen, no adult BMI"):"")+
  " · "+bnNum(tg.kcal)+" kcal · "+t("প্রোটিন ","protein ")+bnNum(tg.protein)+"g</p></div></div>"+
  tips.map(x=>'<div class="tip-item"><div class="ic">'+icon(x.icon,22)+'</div><div class="grow"><b>'+esc(x.title)+'</b><p class="sub">'+esc(x.body)+"</p></div></div>").join("")+
@@ -8038,7 +8638,7 @@ function backupImportFile(file){const reader=new FileReader();
  reader.onload=()=>{try{const p=JSON.parse(reader.result);
    if(!p||typeof p!=="object"||!Array.isArray(p.members))throw new Error("bad backup");
    S=mergeState(p);[...S.members,...(S.archivedMembers||[])].forEach(m=>{sanitizeMember(m);if(m.photo&&!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo))m.photo=''});planCache={key:"",days:null};planNutritionCache={key:"",val:null};
-   allocationCache.clear();save();overlay=null;tab="home";render();scrollTopInstant();
+   save();overlay=null;tab="home";render();scrollTopInstant();
    toast(t("ব্যাকআপ ফিরিয়ে আনা হয়েছে","Backup restored"))}
   catch(e){toast(t("এই ফাইলটি Daily Meal-এর ব্যাকআপ নয়","This file is not a Daily Meal backup"))}};
  reader.readAsText(file)}
@@ -8350,13 +8950,24 @@ function fallbackCopy(text,done){try{const ta=document.createElement("textarea")
 // ---- actions ----
 function setPath(path,val){const parts=path.split(".");let o=S;for(let i=0;i<parts.length-1;i++)o=o[parts[i]];o[parts[parts.length-1]]=val}
 function recordHistory(ids){const today=todayStr();S.history=S.history.filter(h=>h.date!==today);S.history.push({date:today,ids});S.history=S.history.slice(-62)}
-function deductRecipe(r,portions){const factor=headFactor()*(portions==null?mealMult(r):portions);const taken=[];
- const items=[...effectiveIngredients(r,oilFoodId()).filter(i=>i.food!=="spices").map(i=>({foodId:i.food,grams:i.gramsPerPerson*factor})),
-  ...recipeSpices(r).map(sp=>({foodId:SPICE_FOOD_MAP[sp.spice]||("spice:"+sp.spice),grams:scaledSpiceTsp(sp.tsp,factor)*5}))];
- for(const it of items){let left=it.grams;
-  for(const x of S.pantry.filter(p=>p.foodId===it.foodId)){const take=Math.min(x.grams,left);if(take>0){x.grams=Math.round((x.grams-take)*10)/10;left-=take;
-   const prev=taken.find(y=>y.foodId===it.foodId);if(prev)prev.grams=Math.round((prev.grams+take)*10)/10;else taken.push({foodId:it.foodId,grams:Math.round(take*10)/10})}
-   if(left<=0)break}}
+function deductRecipe(r,portions){
+ const meals=portions==null?mealMult(r):portions;
+ const items=aggregateRecipeIngredients([{recipe:r,meals}],{members:S.members,guests:guestsToday()}).items;
+ const taken=[];
+ for(const item of items){
+  const foodId=item.isSpice?"spice:"+item.spiceId:item.food.id;
+  let left=item.needGrams;
+  const legacyIds=item.isSpice?[]:Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===foodId).map(k=>"spice:"+k);
+  for(const stockId of [foodId,...legacyIds]){
+   for(const x of S.pantry.filter(p=>p.foodId===stockId)){
+    const take=Math.min(x.grams,left);
+    if(take>0){x.grams=Math.round((x.grams-take)*10)/10;left-=take;
+     const prev=taken.find(y=>y.foodId===stockId);
+     if(prev)prev.grams=Math.round((prev.grams+take)*10)/10;
+     else taken.push({foodId:stockId,grams:Math.round(take*10)/10})}
+    if(left<=0)break}
+   if(left<=0)break}
+ }
  S.pantry=S.pantry.filter(x=>x.grams>0.5);return taken}
 const actions={
  "goto":v=>{const map={recipes:["meals",()=>mealsSection="recipes"],favs:["meals",()=>mealsSection="favs"],bazaar:["shopping",()=>shoppingSection="list"],storage:["shopping",()=>shoppingSection="storage"],family:["profile",()=>profileSection="members"],tips:["profile",()=>profileSection="tips"],meals:["meals",null],shopping:["shopping",()=>shoppingSection="home"],profile:["profile",null],home:["home",null]};const m=map[v]||["home",null];tab=m[0];if(m[1])m[1]();overlay=null;render();scrollTopInstant()},
@@ -8385,7 +8996,7 @@ const actions={
    if(["diabetes","hypertension","kidney","anemia"].includes(id)){
      if(!Array.isArray(m.conditions))m.conditions=[];
      m.conditions=on?m.conditions.filter(x=>x!==id):[...new Set([...m.conditions,id])]}
-   planCache={key:"",days:null};planPoolCache.clear();allocationCache.clear();
+   planCache={key:"",days:null};planPoolCache.clear();
    save();render();
    toast(esc(m.name)+": "+needLabel(id)+(on?t(" বাদ দেওয়া হয়েছে, হিসাব আগের মতো"," removed, calculation back to general"):t(" যোগ হয়েছে, হিসাব সেই অনুযায়ী বদলে গেছে"," added, calculation updated")))},
  "water-set":v=>{S.water=S.water||{};S.water[todayStr()]=Math.max(0,Math.min(14,+v||0));save();render()},
@@ -8625,6 +9236,7 @@ const actions={
  "m-activity":v=>{memberDraft.activity=v;render()},
  "m-goal":v=>{memberDraft.goal=v;render()},
  "m-pregnancy":v=>{memberDraft.pregnancy=v;sanitizeMember(memberDraft);render()},
+ "m-lactation":v=>{if(memberDraft){memberDraft.lactationStage=v;render()}},
  "m-condition":v=>{if(!memberDraft)return;if(!Array.isArray(memberDraft.conditions))memberDraft.conditions=[];
   memberDraft.conditions=memberDraft.conditions.includes(v)?memberDraft.conditions.filter(x=>x!==v):[...memberDraft.conditions,v];render()},
  "m-allergy":v=>{memberDraft.allergies=memberDraft.allergies.includes(v)?memberDraft.allergies.filter(x=>x!==v):[...memberDraft.allergies,v];render()},
@@ -8676,7 +9288,7 @@ const actions={
    if(!S.mealLog)S.mealLog={};
    S.mealLog[mealLogKey(v)]={status:"eaten-suggested",recipeId:r.id,recipeName:langName(r),
     kcal:Math.round(n.kcal/mult),protein:Math.round(n.protein/mult),
-    cost:Math.round(recipeCost(r,headFactor())/mult),deducted:taken,at:fmtClock(new Date())};
+    cost:Math.round(recipeCost(r,{members:S.members,guests:guestsToday(),meals:1})),deducted:taken,at:fmtClock(new Date())};
    // Lunch+dinner both eaten from the batch: mark cooked so the
    // "cooked" button never deducts the same batch again.
    if(r.slot==="main"&&mealDefs().filter(d=>d.slot==="main").every(d=>{const st=mealStatus(d.key);return st&&st.status==="eaten-suggested"&&st.recipeId===r.id}))
@@ -8850,7 +9462,7 @@ const actions={
      qty:Math.round(gramsToUnit(i.food,i.buyGrams)*100)/100,price:priceOf(i.food)})}
    for(const n of spices){const key=mode+":spice:"+n.spiceId;
     if(S.checked[key]&&!S.boughtAdded[key])picked.push({key,id:"spice:"+n.spiceId,
-     qty:Math.round(n.missingGrams),price:pantryPriceInfo("spice:"+n.spiceId).price})}
+     qty:Math.round(n.buyGrams),price:pantryPriceInfo("spice:"+n.spiceId).price})}
    if(!picked.length){toast(t("আগে কেনা জিনিসগুলোতে টিক দিন","Tick what you bought first"));return}
    bulkSel={};for(const x of picked)bulkSel[x.id]={qty:x.qty,price:x.price};
    pendingBazaarStock={mode,keys:picked.map(x=>x.key)};
@@ -8909,7 +9521,7 @@ const actions={
     else S.pantry.push({id:uid(),foodId,grams:Math.round(grams*10)/10,expiry:""});
     S.boughtAdded[key]=grams;names.push(name);added++};
    for(const i of items)addOne(mode+":"+i.food.id,i.food.id,i.buyGrams,langName(i.food));
-   for(const n of spices)addOne(mode+":spice:"+n.spiceId,"spice:"+n.spiceId,n.missingGrams,langName(spiceById(n.spiceId)));
+   for(const n of spices)addOne(mode+":spice:"+n.spiceId,"spice:"+n.spiceId,n.buyGrams,langName(spiceById(n.spiceId)));
    if(!added){toast(t("আগে কেনা জিনিসগুলোতে টিক দিন, তারপর একবারেই সব ঘরের বাজারে যোগ হবে","Tick the bought items first, then they all go into the home bazaar at once"));return}
    lastBazaarBulkMsg={mode,text:t("যোগ হয়েছে: ","Added: ")+bnNum(added)+t("টি কেনা জিনিস ঘরের বাজারে, ","bought item(s) to the home bazaar, ")+names.join(", ")};
    save();render();
@@ -8944,7 +9556,9 @@ function budgetPreviewHtml(){const budget=effBudget();const a=planNutrition(7);c
  return '<div class="nutri-note"><h3>'+icon("budget",18)+" "+money(budget)+t(" / মাস"," / month")+" · "+esc(langName(tier))+"</h3>"+
  rows.map(function(r){const pct=a.pcts[r[0]];
   return '<div class="chart-row"><span class="cl">'+r[1]+'</span><span class="chart-track"><i style="width:'+Math.min(100,pct)+'%;background:'+(pct>=95?"var(--accent)":pct>=70?"var(--turmeric)":"var(--tomato)")+'"></i></span><span class="cv">'+bnNum(pct)+"%</span></div>"}).join("")+
- '<p class="sub mt">'+t("30 দিনের প্ল্যানের খরচ প্রায় ","30-day plan cost about ")+"<b>"+money(basket.totalNeed)+"</b> · "+
+ '<p class="sub mt">'+t("খাবারে ব্যবহৃত উপকরণ প্রায় ","Ingredients used about ")+"<b>"+money(basket.totalNeed)+"</b> · "+
+ t("প্যাকেট কিনতে প্রায় ","Buying packs about ")+"<b>"+money(basket.total)+"</b>"+
+ (basket.total>budget?' <span class="badge amber">'+t("বাজেটের বেশি","Over budget")+"</span>":"")+" · "+
  t("শুক্রবার স্পেশাল মাসে ","Friday specials ")+"<b>"+bnNum(sp.count)+t(" বার"," a month")+"</b></p>"+
  '<p class="sub">'+t("সেরা প্রোটিন: ","Best protein: ")+tier.protein.slice(0,4).map(function(id){const f=foodById(id);return f?esc(langName(f)):""}).filter(Boolean).join(", ")+"</p></div>"}
 let budgetRaf=null;
