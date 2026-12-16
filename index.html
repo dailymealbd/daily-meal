@@ -1080,6 +1080,16 @@ nav.bottom button.score-nav .score-nav-ic svg{opacity:.28}
 .past-meal-links button{background:none;border:0;min-height:36px;padding:4px 6px;font-size:12.5px;font-weight:700;color:var(--blue)}
 .past-meal-links button.skip{color:var(--soft-red-text)}
 .past-meal-links span{color:var(--dim);font-weight:700}
+.meal-ask-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid var(--border);margin-top:9px;padding-top:9px}
+.meal-ask-answers .meal-yn{justify-content:center;min-height:44px;padding:6px 4px;border-radius:12px;font-size:13px;line-height:1.25;text-align:center;min-width:0}
+.meal-ask-answers .meal-yn.other{background:var(--grad-soft);color:var(--text)}
+.meal-ask-answers .meal-yn.skip{background:linear-gradient(135deg,var(--soft-amber),var(--soft-red));color:var(--soft-red-text);grid-column:1/-1}
+.earlier-meal-box{margin-top:8px;padding:12px 13px}
+.earlier-meal-box .next-meal-dish{font-size:17px}
+.earlier-meal-box .meal-ask-q{font-size:15px;margin:9px 0 0;line-height:1.4}
+.all-answers-btn{margin-top:8px}
+.connected-report.report-standalone{margin-top:8px;border-radius:16px;border-top:1px solid var(--border)}
+.btn.meal-mini.skip{white-space:normal}
 @media(max-width:380px){.home-top-row{grid-template-columns:minmax(0,1fr) 112px}.home-box-guest .stepper.small button{width:30px;height:30px;min-width:30px;min-height:30px}.next-meal-dish{font-size:18.5px}.next-meal-box{padding:12px}.next-meal-recipe-btn{padding:8px 11px;font-size:13.5px}}
 
 /* ===== Number-box contrast guarantee (both themes) =====
@@ -4888,7 +4898,8 @@ function mealFlowHtml(){
    '<button class="btn meal-opt" data-act="meal-keep" data-v="'+def.key+'">'+icon("check",20)+"<span>"+t("সাজেশনটাই খাব","I will eat the suggestion")+
    "<small>"+esc(langName(r))+"</small></span></button>"+
    '<button class="btn secondary meal-opt" data-act="meal-swap-open" data-v="'+def.key+'">'+icon("swap",20)+"<span>"+t("মিল বদলান","Change meal")+
-   "<small>"+t("","")+"</small></span></button></div>"}
+   "<small>"+t("","")+"</small></span></button>"+
+   '<button class="btn secondary meal-opt" data-act="meal-skip" data-v="'+def.key+'">'+icon("close",20)+"<span>"+mealSkipLabel(def)+"</span></button></div>"}
  if(flow.step==="swap"){
   const alts=mealAlternatives(def);
   return head+'<div class="card"><h2>'+icon("swap",24)+t("অন্য মিল","Another meal")+"</h2>"+
@@ -4918,17 +4929,27 @@ function undoMeal(key){
 function fmtClockDigits(now){const h=now.getHours(),h12=h%12||12;const pad=n=>String(n).padStart(2,"0");
  return pad(h12)+":"+pad(now.getMinutes())+":"+pad(now.getSeconds())}
 
-// Home meal card timing (Bijoy, 2026-12-16): ONE meal card on Home,
-// nothing duplicated below it. Exactly one of three states, by clock:
-// (1) next meal within 2 hours -> "পরবর্তী বেলা" + dish + recipe;
-// (2) otherwise, if the most recent meal time has passed and it is
-//     unanswered -> only "আপনি কি [সেই বেলা] খেয়েছেন?" + dish/recipe
-//     + খেয়েছি / এখনো খাইনি / অন্য কিছু খেয়েছি. An older meal is
-//     NEVER asked about once a newer meal time has passed (17:41 asks
-//     about the 17:00 snack, never the 13:00 lunch);
-// (3) most recent meal answered and next meal over 2 hours away ->
-//     simple card: "[বেলা] খাওয়া হয়েছে, পরবর্তী বেলা [সময়]".
-const NEXT_MEAL_WINDOW_MINS=120;
+// Home meal timeline (Bijoy, 2026-12-16): the MAIN card up front is
+// one of three states, by clock:
+// (1) next meal inside its preparation window -> "পরবর্তী বেলা" +
+//     dish + recipe. Prep windows: lunch/dinner 2h before (19:00
+//     for a 21:00 dinner, snack no longer the main card), snack
+//     1.5h before (15:30 for 17:00, lunch stays main until then),
+//     breakfast 1h before. The current meal stays main until the
+//     next meal's prep window opens;
+// (2) meal time passed and unanswered -> "[বেলা] ছিল" + dish +
+//     রেসিপি দেখুন + "আপনি কি [বেলা] খেয়েছেন?" survey (খেয়েছি /
+//     এখনো খাইনি / অন্য কিছু খেয়েছি / আমি [বেলা] skip করেছি);
+// (3) most recent meal answered, next prep window not open -> simple
+//     "[বেলা] খাওয়া হয়েছে, পরবর্তী বেলা [সময়]" card.
+// Immediately below the main card (scroll), every EARLIER
+// unanswered past meal
+// keeps its own separate box with the same survey, newest first
+// (17:41: snack main, lunch box below, breakfast box below that),
+// so a busy user can still enter it later. Answering a box makes
+// that box disappear; nothing answered stays on Home.
+const PREP_WINDOW_MINS={breakfast:60,snack:90,main:120};
+const prepWindowMins=x=>PREP_WINDOW_MINS[x.slot]||60;
 function homeMealState(now){now=now||new Date();const mins=now.getHours()*60+now.getMinutes();
  const sched=mealSchedule();
  const ask=x=>x.askMins??x.mins;
@@ -4941,24 +4962,33 @@ function homeMealState(now){now=now||new Date();const mins=now.getHours()*60+now
  else{const first=byTime[0];
   next={...first,offset:1,label:t("আগামীকালের ","Tomorrow's ")+first.label,recipe:planRecipe(first.slot,1)}}
  let focus,mode;
- if(upcoming&&ask(upcoming)-mins<=NEXT_MEAL_WINDOW_MINS){focus=upcoming;mode="next"}
+ if(upcoming&&ask(upcoming)-mins<=prepWindowMins(upcoming)){focus=upcoming;mode="next"}
  else if(recent&&!recent.status){focus=recent;mode="ask"}
  else if(recent){focus=recent;mode="done"}
  else{focus=next;mode="next"}
- return{pending:mode==="ask"?focus:null,next,focus,mode}}
+ const earlier=past.filter(x=>!x.status&&!(mode==="ask"&&x.key===focus.key)).reverse();
+ return{pending:mode==="ask"?focus:null,earlier,next,focus,mode}}
+function mealSkipLabel(x){return t("আমি ","I skipped ")+esc(x.label)+t(" skip করেছি","")}
+function mealRecipeBtn(x){return x.recipe.empty
+ ?'<button class="next-meal-recipe-btn" data-act="settings">'+icon("gear",15)+t("সেটিংস বদলান","Change settings")+"</button>"
+ :'<button class="next-meal-recipe-btn" data-act="open-recipe" data-v="'+x.recipe.id+'">'+icon("book",15)+t("রেসিপি দেখুন","See recipe")+"</button>"}
+function mealSurveyHtml(x){
+ return '<p class="meal-ask-q">'+t("আপনি কি ","Have you eaten ")+esc(x.label)+t(" খেয়েছেন?","?")+"</p>"+
+ '<div class="meal-ask-answers">'+
+ '<button class="meal-yn yes" data-act="meal-eaten-suggested" data-v="'+x.key+'">'+icon("check",14)+t("খেয়েছি","I ate it")+"</button>"+
+ '<button class="meal-yn no" data-act="meal-no" data-v="'+x.key+'">'+icon("clock",14)+t("এখনো খাইনি","Not yet")+"</button>"+
+ '<button class="meal-yn other" data-act="meal-other-open" data-v="'+x.key+'">'+icon("burger",14)+t("অন্য কিছু খেয়েছি","I ate something else")+"</button>"+
+ '<button class="meal-yn skip" data-act="meal-skip" data-v="'+x.key+'">'+icon("close",14)+mealSkipLabel(x)+"</button></div>"}
 function clockCardHtml(){const now=new Date();const st=homeMealState(now);
  const box='<div class="clock-box" aria-label="'+t("বর্তমান সময়","Current time")+'"><b id="live-clock">'+esc(fmtClockDigits(now))+'</b><span class="clock-date" id="live-date">'+esc((S.lang==="bn"?WEEKDAY_BN[now.getDay()]:now.toLocaleDateString("en",{weekday:"long"}))+" · "+bnNum(now.getDate())+"/"+bnNum(now.getMonth()+1))+"</span></div>";
  // Row 1: wide clock box, narrow compact guest box beside it.
  const left='<section class="home-box home-box-clock">'+box+"</section>";
  const right='<section class="home-box home-box-guest"><span>'+t("আজ অতিথি আছে?","Guests today?")+"</span>"+
   '<div class="stepper small"><button data-act="guest" data-v="-1" aria-label="'+t("অতিথি কমান","Fewer guests")+'">−</button><b>'+bnNum(guestsToday())+'</b><button data-act="guest" data-v="1" aria-label="'+t("অতিথি বাড়ান","More guests")+'">+</button></div></section>';
- // Row 2: the ONE meal card (see homeMealState). No second past-meal
- // entry or notification under it; older unanswered meals live only
- // in "আজকের হিসাব" (meal-all), never on Home.
+ // Row 2: the main meal card (see homeMealState). Earlier
+ // unanswered meals follow below it, each in its own box.
  const nx=st.focus;
- const recipeBtn=nx.recipe.empty
-  ?'<button class="next-meal-recipe-btn" data-act="settings">'+icon("gear",15)+t("সেটিংস বদলান","Change settings")+"</button>"
-  :'<button class="next-meal-recipe-btn" data-act="open-recipe" data-v="'+nx.recipe.id+'">'+icon("book",15)+t("রেসিপি দেখুন","See recipe")+"</button>";
+ const recipeBtn=mealRecipeBtn(nx);
  const report=todaySummaryHtml();
  const head=(kicker)=>'<div class="next-meal-head"><span class="next-meal-kicker">'+icon(dishIcon(nx.recipe),13)+kicker+'</span>'+
   '<span class="next-meal-time">'+esc(fmtMealTime(nx.h,nx.m))+"</span></div>";
@@ -4969,14 +4999,10 @@ function clockCardHtml(){const now=new Date();const st=homeMealState(now);
    (nx.key==="sehri"?'<p class="seg-note">'+icon("clock",14)+esc(sehriWindowText(nx))+"</p>":"")+
    '<div class="next-meal-foot">'+recipeBtn+"</div>"}
  else if(st.mode==="ask"){
-  mealBox=head(esc(nx.label))+
+  mealBox=head(esc(nx.label)+t(" ছিল",""))+
    '<h3 class="next-meal-dish">'+esc(langName(nx.recipe))+"</h3>"+
    '<div class="next-meal-foot">'+recipeBtn+"</div>"+
-   '<p class="meal-ask-q">'+t("আপনি কি ","Have you eaten ")+esc(nx.label)+t(" খেয়েছেন?","?")+"</p>"+
-   '<div class="past-meal-answers">'+
-   '<button class="meal-yn yes" data-act="meal-eaten-suggested" data-v="'+nx.key+'">'+icon("check",14)+t("খেয়েছি","I ate it")+"</button>"+
-   '<button class="meal-yn no" data-act="meal-no" data-v="'+nx.key+'">'+icon("clock",14)+t("এখনো খাইনি","Not yet")+"</button>"+
-   '<button class="meal-yn other" data-act="meal-other-open" data-v="'+nx.key+'">'+icon("burger",14)+t("অন্য কিছু খেয়েছি","I ate something else")+"</button></div>"}
+   mealSurveyHtml(nx)}
  else{
   const fst=nx.status?nx.status.status:"";
   const nextLine='<p class="seg-note">'+icon("clock",14)+t("পরবর্তী বেলা: ","Next meal: ")+esc(st.next.label)+" · "+esc(fmtMealTime(st.next.h,st.next.m))+"</p>";
@@ -4987,18 +5013,28 @@ function clockCardHtml(){const now=new Date();const st=homeMealState(now);
     '<p class="seg-note">'+icon("check",14)+t("ঠিক করা আছে","Planned")+"</p>"+nextLine}
   else{
    const line=fst==="eaten-other"?t("অন্য কিছু খেয়েছেন","Ate something else")+(nx.status.label?": "+esc(nx.status.label):"")
-    :fst==="skipped"?esc(nx.label)+t(" বাদ দিয়েছেন"," skipped")
+    :fst==="skipped"?mealSkipLabel(nx)
     :esc(nx.label)+t(" খাওয়া হয়েছে"," eaten");
    mealBox=head(esc(nx.label))+
     '<h3 class="next-meal-dish">'+line+"</h3>"+nextLine}}
- const nextBox='<section class="home-box home-meal-box next-meal-box meal-tint connected-top" style="--mealcol:'+mealColor(nx.key)+'">'+mealBox+"</section>";
- return '<div class="home-top"><div class="home-top-row">'+left+right+"</div>"+nextBox+report+"</div>"}
+ const hasEarlier=st.earlier.length>0;
+ const nextBox='<section class="home-box home-meal-box next-meal-box meal-tint'+(hasEarlier?"":" connected-top")+'" style="--mealcol:'+mealColor(nx.key)+'">'+mealBox+"</section>";
+ const earlierBoxes=st.earlier.map(x=>'<section class="home-box earlier-meal-box meal-tint" style="--mealcol:'+mealColor(x.key)+'">'+
+  '<div class="next-meal-head"><span class="next-meal-kicker">'+icon(dishIcon(x.recipe),13)+esc(x.label)+t(" ছিল","")+'</span>'+
+  '<span class="next-meal-time">'+esc(fmtMealTime(x.h,x.m))+"</span></div>"+
+  '<h3 class="next-meal-dish">'+esc(langName(x.recipe))+"</h3>"+
+  '<div class="next-meal-foot">'+mealRecipeBtn(x)+"</div>"+
+  mealSurveyHtml(x)+"</section>").join("");
+ const pendingCount=st.earlier.length+(st.mode==="ask"?1:0);
+ const allBtn=pendingCount>=2?'<button class="btn secondary block all-answers-btn" data-act="meal-all-open">'+icon("check",18)+t("সব উত্তর একসাথে দিন","Answer all together")+"</button>":"";
+ const reportHtml=hasEarlier?report.replace("connected-report","connected-report report-standalone"):report;
+ return '<div class="home-top"><div class="home-top-row">'+left+right+"</div>"+nextBox+earlierBoxes+allBtn+reportHtml+"</div>"}
 let lastNextKey="";
 setInterval(()=>{const el=document.getElementById("live-clock");if(!el)return;const now=new Date();
  const txt=fmtClockDigits(now);if(el.textContent!==txt)el.textContent=txt;
  if(fastingMode()==="islamic"&&S.fasting.appliedDate!==todayStr()&&!S.fasting.manualOverride)applyRamadanToday();
  const st=homeMealState(now);
- const sig=todayStr()+":"+st.mode+":"+st.focus.key+":"+(st.focus.status?st.focus.status.status:"-")+":"+st.next.key+":"+(st.next.offset||0);
+ const sig=todayStr()+":"+st.mode+":"+st.focus.key+":"+(st.focus.status?st.focus.status.status:"-")+":"+st.next.key+":"+(st.next.offset||0)+":"+st.earlier.map(x=>x.key).join(",");
  if(lastNextKey&&sig!==lastNextKey&&tab==="home"&&!overlay&&S.onboarded){pendingNextMealPop=true;render()}
  lastNextKey=sig},1000);
 
@@ -5092,6 +5128,10 @@ function buildReminders(){const now=new Date();const st=homeMealState(now);const
     act:"open-recipe",v:nm.recipe.id,urgent:true})}
   if(now>=cookStart&&now<mealAt)out.push({id:"cook-"+todayStr()+"-"+nm.key,icon:"clock",title:t("এখনই রান্না শুরু করুন","Start cooking now"),
    body:langName(nm.recipe)+" · "+t("প্রস্তুতি+রান্না প্রায় ","prep+cook about ")+bnNum(nm.recipe.prepMin+nm.recipe.cookMin)+" "+t("মিনিট","minutes"),act:"open-recipe",v:nm.recipe.id,urgent:true})}
+ for(const x of st.earlier)out.push({id:"meal-ask-"+todayStr()+"-"+x.key,icon:"bell",
+  title:t("আপনি কি ","Have you eaten ")+x.label+t(" খেয়েছেন?","?"),
+  body:langName(x.recipe)+" · "+fmtMealTime(x.h,x.m),
+  act:"meal",v:x.key,urgent:true});
  try{const needs=todayNeeds(),sp=todaySpiceNeeds();const missing=needs.filter(n=>n.missingGrams>1).length+sp.filter(n=>n.missingGrams>1).length;
   if(missing)out.push({id:"bazaar-"+todayStr(),icon:"basket",title:t("বাজার করতে হবে","Bazaar to do"),
    body:bnNum(missing)+" "+t("টি জিনিস কিনতে হবে","item(s) to buy"),act:"bazaar",v:"today",urgent:true});
@@ -5875,10 +5915,8 @@ function waterRowHtml(){const target=waterTargetGlasses();const n=Math.min(14,+(
  '</div><p class="mt"><b>'+bnNum(n)+" / "+bnNum(target)+" "+t("গ্লাস খাওয়া হয়েছে","glasses drunk")+"</b>"+
  (n?'<button class="btn ghost" data-act="water-set" data-v="0">'+t("মুছুন","Reset")+"</button>":"")+"</p></div>"}
 function pendingMeals(){const mins=new Date().getHours()*60+new Date().getMinutes();
- const past=mealSchedule().filter(x=>(x.askMins??x.mins)<=mins)
-  .sort((a,b)=>(a.askMins??a.mins)-(b.askMins??b.mins));
- const recent=past.length?past[past.length-1]:null;
- return recent&&!recent.status?[recent]:[]}
+ return mealSchedule().filter(x=>(x.askMins??x.mins)<=mins&&!x.status)
+  .sort((a,b)=>(b.askMins??b.mins)-(a.askMins??a.mins))}
 function mealAllHtml(){const sched=mealSchedule();const mins=new Date().getHours()*60+new Date().getMinutes();
  let h=homeSheetHead(t("আজকের সব বেলা","All of today's meals"),"meals");
  const totAll=mealEatenTotals();const dailyBudget=budgetSet()?Math.round(S.budget/30):0;
@@ -5892,7 +5930,7 @@ function mealAllHtml(){const sched=mealSchedule();const mins=new Date().getHours
   if(st&&st.status==="eaten-suggested")line=t("খেয়েছেন","Eaten")+" · "+bnNum(st.kcal||0)+" "+t("ক্যালোরি","kcal")+(st.protein?" · "+t("প্রোটিন ","protein ")+bnNum(st.protein)+"g":"");
   else if(st&&st.status==="eaten-other")line=t("অন্য খাবার: ","Something else: ")+esc(st.label||"")+" · "+bnNum(st.kcal||0)+" "+t("ক্যালোরি","kcal")+(st.cost?" · "+money(st.cost):"");
   else if(st&&st.status==="planned")line=st.swapped?t("মিল বদলেছেন","Meal changed"):t("ঠিক করা আছে","Planned");
-  else if(st&&st.status==="skipped")line=t("এই বেলা বাদ দেওয়া হয়েছে","This meal was skipped");
+  else if(st&&st.status==="skipped")line=mealSkipLabel(x);
   else line=x.mins<=mins?t("সময় পেরিয়ে গেছে","Time has passed"):t("আসছে","Coming up");
   return '<div class="meal-all-row meal-tint" style="--mealcol:'+mealColor(x.key)+'"><div class="meal-all-head"><b>'+esc(x.label)+'</b><span>'+esc(fmtMealTime(x.h,x.m))+"</span></div>"+
   '<p class="meal-all-dish">'+esc(langName(x.recipe))+"</p>"+(st?'<p class="sub">'+line+"</p>":"")+
@@ -5903,7 +5941,7 @@ function mealAllHtml(){const sched=mealSchedule();const mins=new Date().getHours
      '<button class="btn" data-act="meal-eaten-suggested" data-v="'+x.key+'">'+icon("check",20)+t("খেয়েছি","I ate it")+"</button>"+
      '<button class="btn secondary" data-act="meal-no" data-v="'+x.key+'">'+icon("clock",20)+t("খাইনি","Not yet")+"</button></div>"+
      '<div class="meal-bottom-row"><button class="btn meal-mini other" data-act="meal-other-open" data-v="'+x.key+'">'+icon("burger",16)+t("অন্য কিছু খেয়েছি","I ate something else")+'</button>'+
-     '<button class="btn meal-mini skip" data-act="meal-skip" data-v="'+x.key+'">'+icon("close",16)+t("এই বেলা বাদ দিন","Skip this meal")+"</button></div>")+
+     '<button class="btn meal-mini skip" data-act="meal-skip" data-v="'+x.key+'">'+icon("close",16)+mealSkipLabel(x)+"</button></div>")+
   "</div>"}).join("");
  return h+"</div>"}
 let cookState=null;
@@ -8446,8 +8484,12 @@ const actions={
  "meal-ask-open":v=>{mealFlow={key:v,step:"ask"};overlay="meal-feedback";render()},
  "meal-yes":v=>{mealFlow={key:v,step:"eaten-type"};overlay="meal-feedback";render()},
  "meal-no":v=>{mealFlow={key:v,step:"notyet",fromAll:overlay==="meal-all"};overlay="meal-feedback";render()},
- "meal-skip":v=>{if(!S.mealLog)S.mealLog={};S.mealLog[mealLogKey(v)]={status:"skipped",at:fmtClock(new Date())};
-   save();render();toast(t("বাদ দেওয়া হয়েছে","Skipped"))},
+ "meal-skip":v=>{const def=mealDefOf(v);if(!S.mealLog)S.mealLog={};S.mealLog[mealLogKey(v)]={status:"skipped",at:fmtClock(new Date())};
+   const backAll=overlay==="meal-all"||(mealFlow&&mealFlow.fromAll);mealFlow=null;
+   if(backAll){overlay="meal-all";save();render()}
+   else if(overlay==="meal-feedback"){overlay=null;tab="home";save();render();scrollTopInstant()}
+   else{save();render()}
+   toast(def?mealSkipLabel(def):t("skip করা হয়েছে","Skipped"))},
  "meal-all-open":()=>{overlay="meal-all";render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
  "meal-other-open":v=>{mealFlow={key:v,step:"other",otherSel:"",otherKcal:0,otherName:"",otherQ:"",fromAll:overlay==="meal-all"};overlay="meal-feedback";render();
    setTimeout(()=>{const el=document.getElementById("meal-other-name");if(el)el.focus({preventScroll:true})},60)},
