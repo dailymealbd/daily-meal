@@ -1,8 +1,8 @@
 {
   "name": "Daily Meal",
   "short_name": "Daily Meal",
-  "start_url": ".",
-  "scope": ".",
+  "start_url": "/daily-meal/",
+  "scope": "/daily-meal/",
   "display": "standalone",
   "background_color": "#F3F8FB",
   "theme_color": "#0E3448",
@@ -25,5 +25,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "/daily-meal/"
 }
