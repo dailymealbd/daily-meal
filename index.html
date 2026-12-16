@@ -1295,8 +1295,9 @@ p:empty,.sub:empty{display:none!important}
 .recipe-head{flex-direction:column;align-items:stretch;gap:8px}
 .recipe-head-row{display:flex;align-items:center;gap:8px;min-width:0}
 .recipe-head-row h2{flex:1;min-width:0}
-.recipe-tabs{display:grid;grid-template-columns:.72fr 1fr 1fr 1.38fr;gap:6px}
-.recipe-tabs button{min-width:0;min-height:40px;padding:8px 2px;border-radius:12px;border:1px solid var(--border);background:var(--grad-soft);color:var(--text);font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recipe-tabs{display:grid;grid-template-columns:.8fr 1fr 1.5fr;gap:6px}
+.recipe-next{margin-top:14px}
+.recipe-tabs button{min-width:0;min-height:44px;padding:8px 2px;border-radius:12px;border:1px solid var(--border);background:var(--grad-soft);color:var(--text);font-size:13.5px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recipe-tabs button.on{background:var(--grad);color:var(--on-grad);border-color:transparent}
 @media(max-width:380px){.recipe-tabs{gap:4px}.recipe-tabs button{font-size:11.5px;padding:8px 1px}}
 /* Plan day head: date + weekday one line, totals one short line under */
@@ -3530,7 +3531,7 @@ function nutrientFixes(key, gapPerPerson, factor, allergies, dislikes, diet, pri
     const cap = maxGrams[food.id] ?? dailyCapGrams(food);
     const grams = Math.min(wanted, cap);
     const gramsPerUnit = gramsPerUnitFood(food);
-    const extraMonthlyCost = grams * factor * 30 * priceOf(food) / gramsPerUnit;
+    const extraMonthlyCost = purchaseGramsForEdible(food, grams) * factor * 30 * priceOf(food) / gramsPerUnit;
     out.push({ food, gramsPerDay: grams, extraMonthlyCost, partial: wanted > cap });
   }
   return out.sort((a, b) => a.extraMonthlyCost - b.extraMonthlyCost).slice(0, 2);
@@ -3659,10 +3660,11 @@ function effectiveIngredients(r, oilFoodId) {
 var qtr = (v) => Math.max(0.25, Math.round(v * 4) / 4);
 function tspText(tsp, lang) {
   const bn = (n) => String(n);
-  const whole = Math.floor(tsp);
-  const rem = Math.round((tsp - whole) * 4) / 4;
+  const quarters = Math.max(1, Math.round(tsp * 4));
+  const whole = Math.floor(quarters / 4);
+  const rem = (quarters % 4) / 4;
   const glyph = rem === 0.25 ? "¼" : rem === 0.5 ? "½" : rem === 0.75 ? "¾" : "";
-  const num = whole === 0 ? glyph || "¼" : glyph ? `${bn(whole)}${glyph}` : bn(whole);
+  const num = whole === 0 ? glyph : glyph ? `${bn(whole)}${glyph}` : bn(whole);
   if (tsp >= 6) {
     const tbsp = Math.round(tsp / 3 * 2) / 2;
     const tw = Math.floor(tbsp);
@@ -3676,7 +3678,11 @@ var numBn = (n, lang) => String(Math.round(n));
 function buildRecipeProcess(r, factor, oilFoodId, opts) {
   const saltFactor = opts?.saltFactor ?? 1;
   const ings = effectiveIngredients(r, oilFoodId).filter((i) => i.food !== "spices");
-  const grams = (id) => (ings.find((i) => i.food === id)?.gramsPerPerson ?? 0) * factor;
+  // Ingredient grams use the SAME per-ingredient factor as the bazaar
+  // aggregation (memberIngredientFactor + guest share), so the oil/salt/
+  // water shown here can never disagree with the উপকরণ list above it.
+  const grams = (id) => (ings.find((i) => i.food === id)?.gramsPerPerson ?? 0) *
+    (opts && opts.factorFor ? opts.factorFor(id) : factor);
   const has = (id) => ings.some((i) => i.food === id);
   const cat = recipeCategory(r);
   const spices = recipeSpices(r);
@@ -3688,27 +3694,37 @@ function buildRecipeProcess(r, factor, oilFoodId, opts) {
   const oilFood = foodById(oilFoodId);
   const reqFat = requiredFat(r);
   const fatParts = ings.filter((i) => ["oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee"].includes(i.food))
-    .map((i) => ({ food: foodById(i.food), grams: i.gramsPerPerson * factor }));
-  const fatTextBn = fatParts.map((x) => `${x.food.bn} ${Math.round(x.grams / 15 * 2) / 2} টেবিল চামচ`).join(" + ");
-  const fatTextEn = fatParts.map((x) => `${Math.round(x.grams / 15 * 2) / 2} tbsp ${x.food.en}`).join(" + ");
-  const oilGrams = fatParts.reduce((s, x) => s + x.grams, 0);
-  const oilMl = Math.round(oilGrams);
+    .map((i) => ({ food: foodById(i.food), grams: grams(i.food) }));
+  // Oil is stored in grams; 1 litre oil = 920g, so ml = grams / 0.92 and
+  // 1 tbsp = 15ml. Grams are never shown as ml.
+  for (const x of fatParts) x.ml = x.grams / (gramsPerUnitFood(x.food) / 1000);
+  const fatTextBn = fatParts.map((x) => `${x.food.bn} ${Math.round(x.ml / 15 * 2) / 2} টেবিল চামচ`).join(" + ");
+  const fatTextEn = fatParts.map((x) => `${Math.round(x.ml / 15 * 2) / 2} tbsp ${x.food.en}`).join(" + ");
+  const oilMl = Math.round(fatParts.reduce((s, x) => s + x.ml, 0));
   const oilTbsp = Math.round(oilMl / 15 * 2) / 2;
   const riceG = grams("rice"), attaG = grams("atta") + grams("maida");
   const dalG = ["masoor", "mug", "butor", "khesari", "chola", "soybean"].reduce((s, id) => s + grams(id), 0);
-  const mainG = ings.filter((i) => !["rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee", "milk", "doi"].includes(i.food)).reduce((s, i) => s + i.gramsPerPerson, 0) * factor;
+  const mainG = ings.filter((i) => !["rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee", "milk", "doi"].includes(i.food)).reduce((s, i) => s + grams(i.food), 0);
   const savory = ["fish", "meat", "egg", "veg", "dal", "bharta", "khichuri", "deshi"].includes(cat) || spices.some((x) => ["holud", "morich", "dhonia", "jira"].includes(x.spice));
   const onionGrams = Math.round(grams("onion"));
   const garlicTsp = spiceTsp("rosun-bata");
   const gingerTsp = spiceTsp("ada-gura");
   const chilliPcs = savory && mainG > 0 ? Math.max(2, Math.min(10, Math.round(factor * 1.2))) : 0; // optional garnish, not in bazaar
   const saltQ = (v) => Math.round(v * 4) / 4;
-  let currySalt = savory && mainG > 0 && cat !== "khichuri" ? saltQ(mainG / 1600) : 0;
-  const riceSalt = riceG > 0 && cat !== "khichuri" ? saltQ(riceG / 2400) : 0;
-  const dalSalt = dalG > 0 && cat !== "khichuri" && cat !== "dal" ? saltQ(dalG / 1400) : 0;
-  const khichuriSalt = cat === "khichuri" ? Math.max(0.25, saltQ((riceG + dalG + mainG) / 1600)) : 0;
-  let saltTsp = Math.round((currySalt + riceSalt + dalSalt + khichuriSalt) * saltFactor * 4) / 4;
-  if (savory && mainG > 0 && saltTsp === 0) { currySalt = 0.25; saltTsp = 0.25; }
+  const saltGramsTotal = grams("salt") * saltFactor;
+  let saltTsp = saltGramsTotal >= 1 ? Math.max(0.25, saltQ(saltGramsTotal / 6)) : 0;
+  const wCurry = savory && mainG > 0 && cat !== "khichuri" ? mainG / 1600 : 0;
+  const wRice = riceG > 0 && cat !== "khichuri" ? riceG / 2400 : 0;
+  const wDal = dalG > 0 && cat !== "khichuri" && cat !== "dal" ? dalG / 1400 : 0;
+  const wSum = wCurry + wRice + wDal;
+  let currySalt = 0, riceSalt = 0, dalSalt = 0, khichuriSalt = 0;
+  if (saltTsp > 0 && cat === "khichuri") khichuriSalt = saltTsp;
+  else if (saltTsp > 0 && wSum > 0) {
+    riceSalt = saltQ(saltTsp * wRice / wSum);
+    dalSalt = saltQ(saltTsp * wDal / wSum);
+    currySalt = Math.max(0, Math.round((saltTsp - riceSalt - dalSalt) * 4) / 4);
+    if (!wCurry) { riceSalt = Math.max(0, Math.round((saltTsp - dalSalt) * 4) / 4); currySalt = 0; }
+  } else if (saltTsp > 0) currySalt = saltTsp;
   let waterMl = 0;
   const waterParts = [];
   if (cat === "khichuri" && riceG > 0) {
@@ -3750,8 +3766,8 @@ function buildRecipeProcess(r, factor, oilFoodId, opts) {
       labelBn: part.food.bn + (isReq ? " (এই রেসিপিতে লাগবেই)" : ""),
       labelEn: part.food.en + (isReq ? " (required for this recipe)" : ""),
       icon: "oil",
-      valueBn: `${Math.round(part.grams / 15 * 2) / 2} টেবিল চামচ (${numBn(part.grams, "bn")} মিলি)`,
-      valueEn: `${Math.round(part.grams / 15 * 2) / 2} tbsp (${Math.round(part.grams)}ml)`,
+      valueBn: `${Math.round(part.ml / 15 * 2) / 2} টেবিল চামচ (${numBn(part.ml, "bn")} মিলি)`,
+      valueEn: `${Math.round(part.ml / 15 * 2) / 2} tbsp (${Math.round(part.ml)}ml)`,
       noteBn: isReq
         ? (reqFat.kind === "mustard"
           ? "এই রেসিপিতে সরিষার তেল লাগবে, সাধারণ তেলের পছন্দ যাই হোক। পরিমাণ পরিমিত রাখুন; না থাকলে সয়াবিন তেলে করা যাবে, তবে আসল স্বাদ আসবে না।"
@@ -3779,8 +3795,8 @@ function buildRecipeProcess(r, factor, oilFoodId, opts) {
       labelBn: "লবণ (মোট)",
       labelEn: "Salt (total)",
       icon: "salt",
-      valueBn: tspText(saltTsp, "bn"),
-      valueEn: tspText(saltTsp, "en"),
+      valueBn: `${tspText(saltTsp, "bn")} (প্রায় ${numBn(saltGramsTotal, "bn")} গ্রাম)`,
+      valueEn: `${tspText(saltTsp, "en")} (about ${Math.round(saltGramsTotal)}g)`,
       noteBn: [
         currySalt ? `তরকারিতে ${tspText(currySalt, "bn")}` : "",
         riceSalt ? `ভাতে ${tspText(riceSalt, "bn")}` : "",
@@ -4092,7 +4108,9 @@ const langName=o=>S.lang==="bn"?o.bn:o.en;
 // family->solo archives the other members, solo->family restores them.
 const isSolo=()=>S.mode==="solo";
 const selfMember=()=>S.members[0]||null;
-const costAboutLabel=()=>isSolo()?t("আপনার খরচ প্রায় ","your cost about "):t("পরিবারের খরচ প্রায় ","family cost about ");
+const costAboutLabel=()=>guestsToday()>0
+ ?(isSolo()?t("আপনি + অতিথিসহ খরচ প্রায় ","cost incl. guest about "):t("পরিবার + অতিথিসহ খরচ প্রায় ","family + guest cost about "))
+ :(isSolo()?t("আপনার খরচ প্রায় ","your cost about "):t("পরিবারের খরচ প্রায় ","family cost about "));
 
 // UI transient state
 let tab="home",overlay=null,obStep=0,obError="",toastMsg="",toastTimer=null;
@@ -4361,15 +4379,41 @@ function modeCardsHtml(){
   card("family","family",t("পরিবারের জন্য","For my family"),
    t("সবার খাবার ও বাজার, প্রতিজনের বয়স, লক্ষ্য, অ্যালার্জি ও অপছন্দ অনুযায়ী পুরো পরিবারের হিসাব।","Everyone's food and bazaar, the whole family, by each person's age, goal, allergies and dislikes."))+"</div>"}
 const tierOf=(budget)=>budgetTier(budget==null?effBudget():budget,Math.max(1,S.members.length));
-const headFactor=()=>(S.members.length?S.members.reduce((a,m)=>a+portionFactor(m),0):1)+(S.guestDate===todayStr()?S.guests:0);
 const guestsToday=()=>S.guestDate===todayStr()?S.guests:0;
+// A guest eats the same plate as the household: one guest = the AVERAGE
+// member portion, ingredient by ingredient. Solo (1 member) + 1 guest is
+// therefore exactly 2x portions, ingredients and cost; a family of n + 1
+// guest is exactly (n+1)/n. (Before, a guest was a fixed standard 1.0
+// while the member's own factor could be 1.14+, so solo+guest showed
+// less than double.)
+const guestPortionFactor=(members)=>{const ms=members||S.members;
+ return ms.length?ms.reduce((a,m)=>a+portionFactor(m),0)/ms.length:1};
+const guestIngredientFactor=(food,members)=>{const ms=members||S.members;
+ return ms.length?ms.reduce((a,m)=>a+memberIngredientFactor(m,food),0)/ms.length:1};
+const headFactor=()=>(S.members.length?S.members.reduce((a,m)=>a+portionFactor(m),0)
+ :(guestsToday()?0:1))+guestsToday()*guestPortionFactor();
+// Total factor for one ingredient incl. guests and meals; identical to
+// what aggregateRecipeIngredients sums, for process quantities.
+const totalIngredientFactor=(food,meals)=>((S.members.length
+ ?S.members.reduce((a,m)=>a+memberIngredientFactor(m,food),0)
+ :(guestsToday()?0:1))+guestsToday()*guestIngredientFactor(food))*(meals||1);
+const guestNote=()=>guestsToday()>0
+ ?t("আজ অতিথি ","incl. ")+bnNum(guestsToday())+t(" জনসহ"," guest(s) today"):"";
 const gramsToUnit=(f,g)=>g/gramsPerUnitFood(f);
 const unitLabel=f=>f.unit==="kg"?t("কেজি","kg"):f.unit==="litre"?t("লিটার","litre"):t("টি","pc");
 const trimNum=v=>bnNum(String(Math.round(v*100)/100));
+// qtyLabel counts AS-BOUGHT grams (need/stock/buy/leftover). Edible or
+// cooked grams of piece foods (banana, lebu, narkel, anaras) must divide
+// by the edible grams per piece, or 1 banana reads as 0.8 pc.
+function qtyLabelEdible(f,grams){const meta=f?foodMeta(f):null;
+ if(f&&f.unit==="piece"&&meta.ediblePerPiece){
+  const n=grams/meta.ediblePerPiece;
+  return bnNum(Math.abs(n-Math.round(n))<0.05?Math.round(n):Math.round(n*10)/10)+" "+unitLabel(f)}
+ return qtyLabel(f,grams)}
 function qtyLabel(f,grams){if(!f)return bnNum(Math.round(grams))+" "+t("গ্রাম","g");
  if(f.unit==="piece"){const n=grams/gramsPerUnitFood(f);return bnNum(Math.abs(n-Math.round(n))<0.05?Math.round(n):Math.round(n*10)/10)+" "+unitLabel(f)}
  if(f.unit==="litre"){const ml=grams/gramsPerUnitFood(f)*1000;
-  if(ml<1000)return bnNum(Math.max(10,Math.round(ml/10)*10))+" "+t("মিলি","ml");
+  if(ml<1000)return bnNum(Math.round(ml))+" "+t("মিলি","ml");
   return trimNum(ml/1000)+" "+unitLabel(f)}
  if(grams>=1000)return trimNum(grams/1000)+" "+unitLabel(f);
  return bnNum(Math.round(grams))+" "+t("গ্রাম","g")}
@@ -4432,6 +4476,7 @@ function aggregateRecipeIngredients(entries,opts){
   else if(opts.standard!==false&&!guests)portions.push({standard:true});
   for(let i=0;i<guests;i++)portions.push({guest:true});
   const excluded=new Set(opts.excluded||[]);
+  const guestBase=opts.guestBaseMembers!==undefined?opts.guestBaseMembers:members;
   const map=new Map();
   const add=(foodId,edibleGrams,standardGrams,spiceId)=>{
     if(!(edibleGrams>0)||excluded.has(foodId))return;
@@ -4457,7 +4502,8 @@ function aggregateRecipeIngredients(entries,opts){
       const food=foodById(ing.food);
       let factor=0;
       for(const p of portions){
-        if(p.member)factor+=ing.food==="spices"?portionFactor(p.member):memberIngredientFactor(p.member,food);
+        if(p.member)factor+=memberIngredientFactor(p.member,food);
+        else if(p.guest)factor+=guestIngredientFactor(food,guestBase);
         else factor+=1;
       }
       add(ing.food,ing.gramsPerPerson*meals*factor,ing.gramsPerPerson*meals);
@@ -4466,7 +4512,8 @@ function aggregateRecipeIngredients(entries,opts){
     // standard portion is tsp x 5g / 4. Ginger/garlic merge into the ada/
     // rosun food rows; dry spices stay as their own purchasable rows.
     let baseFactor=0;
-    for(const p of portions)baseFactor+=p.member?portionFactor(p.member):1;
+    for(const p of portions)baseFactor+=p.member?portionFactor(p.member)
+      :p.guest?guestPortionFactor(guestBase):1;
     for(const sp of recipeSpices(r)){
       const gramsPerStandard=sp.tsp*5/4;
       const mapped=SPICE_FOOD_MAP[sp.spice];
@@ -4499,9 +4546,9 @@ function aggregatePlanDays(days,opts){
   for(const day of days||[]){
     entries.push({recipe:day.breakfast,meals:1},{recipe:day.main,meals:2},{recipe:day.snack,meals:1});
   }
-  let items=aggregateRecipeIngredients(entries,opts).items;
+  let items=aggregateRecipeIngredients(entries,Object.assign({},opts,{guests:0})).items;
   if(opts.guests>0){
-    const guestItems=aggregateRecipeIngredients(todayRecipes(),{members:[],guests:opts.guests,standard:false,excluded:opts.excluded}).items;
+    const guestItems=aggregateRecipeIngredients(todayRecipes(),{members:[],guests:opts.guests,standard:false,guestBaseMembers:opts.members||S.members,excluded:opts.excluded}).items;
     items=mergeAggregateItems(items,guestItems);
   }
   return items;
@@ -5290,26 +5337,35 @@ setInterval(()=>{const el=document.getElementById("live-clock");if(!el)return;co
  lastNextKey=sig},1000);
 
 // ---- detailed breakfast/snack process (exact salt/oil/water, named spices, timed steps) ----
-function detailedProcess(r,factor){const proc=buildRecipeProcess(r,factor,oilFoodId(),{saltFactor:hasCondition("hypertension")?0.6:1});if(r.slot==="main")return proc;
+function detailedProcess(r,factor){
+ // Salt/oil restraint for hypertension etc. is already inside
+ // memberIngredientFactor, so no second saltFactor here: the process
+ // quantities must equal the উপকরণ aggregation exactly.
+ const factorFor=id=>totalIngredientFactor(foodById(id),mealMult(r));
+ const proc=buildRecipeProcess(r,factor,oilFoodId(),{saltFactor:1,factorFor});
+ if(r.slot==="main")return proc;
  const ings=effectiveIngredients(r,oilFoodId()).filter(i=>i.food!=="spices");
- const g=id=>(ings.find(i=>i.food===id)||{gramsPerPerson:0}).gramsPerPerson*factor;
+ const g=id=>(ings.find(i=>i.food===id)||{gramsPerPerson:0}).gramsPerPerson*factorFor(id);
  const has=id=>ings.some(i=>i.food===id);
  const sweet=r.category==="misti"||has("sugar")&&!has("onion");
- const oilG=ings.filter(i=>["oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(i.food)).reduce((s,i)=>s+i.gramsPerPerson,0)*factor;
+ const oilParts=ings.filter(i=>["oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(i.food));
+ const oilG=oilParts.reduce((s,i)=>s+g(i.food),0);
+ const oilMl=Math.round(oilParts.reduce((s,i)=>s+g(i.food)/(gramsPerUnitFood(foodById(i.food))/1000),0));
  const flourG=g("atta")+g("maida"),dalG=["masoor","mug","butor","khesari","chola","soybean"].reduce((s,id)=>s+g(id),0);
- const mainG=ings.filter(i=>!["onion","salt","sugar","oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(i.food)).reduce((s,i)=>s+i.gramsPerPerson,0)*factor;
- const saltTsp=sweet?0:Math.max(0.25,Math.round(mainG/900*4)/4);
+ const mainG=ings.filter(i=>!["onion","salt","sugar","oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(i.food)).reduce((s,i)=>s+g(i.food),0);
+ const saltTsp=sweet||g("salt")<1?0:Math.max(0.25,Math.round(g("salt")/6*4)/4);
  const quantities=[];
  const fatNames=ings.filter(i=>["oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(i.food)).map(i=>foodById(i.food));
  const reqF=requiredFat(r);
  quantities.push({labelBn:fatNames.length?fatNames.map(f=>f.bn).join(" + ")+(reqF?" (এই রেসিপিতে লাগবেই)":""):"তেল",
   labelEn:fatNames.length?fatNames.map(f=>f.en).join(" + ")+(reqF?" (required for this recipe)":""):"Oil",icon:"oil",
-  valueBn:oilG>0?(Math.round(oilG/15*2)/2)+" টেবিল চামচ ("+numBn(oilG,"bn")+" মিলি)":"তেল লাগবে না",
-  valueEn:oilG>0?(Math.round(oilG/15*2)/2)+" tbsp ("+Math.round(oilG)+"ml)":"No oil needed",
+  valueBn:oilG>0?(Math.round(oilMl/15*2)/2)+" টেবিল চামচ ("+numBn(oilMl,"bn")+" মিলি)":"তেল লাগবে না",
+  valueEn:oilG>0?(Math.round(oilMl/15*2)/2)+" tbsp ("+oilMl+"ml)":"No oil needed",
   noteBn:oilG>0?(reqF?(reqF.kind==="ghee"?"এই রেসিপিতে ঘি লাগবে, অল্প পরিমাণে, বাকিটা সাধারণ তেল। ঘি না থাকলে তেলে করা যাবে।":"এই রেসিপিতে সরিষার তেল লাগবে, পরিমিত পরিমাণে।"):"মাঝারি আঁচে গরম করুন, ধোঁয়া উঠতে দেবেন না।"):"এই নাস্তায় তেল ছাড়াই হবে, স্বাস্থ্যকর ও সাশ্রয়ী।",
   noteEn:oilG>0?(reqF?(reqF.kind==="ghee"?"This recipe needs ghee, a little only, the rest everyday oil. Oil alone works as a swap.":"This recipe needs mustard oil, in moderation."):"Heat on medium; do not let it smoke."):"This snack needs no oil, healthier and cheaper."});
  quantities.push({labelBn:"লবণ",labelEn:"Salt",icon:"salt",
-  valueBn:sweet?"এক চিমটি (স্বাদ বাড়াতে)":tspText(saltTsp,"bn"),valueEn:sweet?"A pinch (to lift flavour)":tspText(saltTsp,"en"),
+  valueBn:sweet?"এক চিমটি (স্বাদ বাড়াতে)":tspText(saltTsp,"bn")+" (প্রায় "+numBn(g("salt"),"bn")+" গ্রাম)",
+  valueEn:sweet?"A pinch (to lift flavour)":tspText(saltTsp,"en")+" (about "+Math.round(g("salt"))+"g)",
   noteBn:"শেষে চেখে ঠিক করুন, কম হলে অল্প অল্প করে বাড়ান।",noteEn:"Taste at the end; add a little at a time."});
  const waters=[];
  if(flourG>0&&r.slot==="breakfast")waters.push([t("খামিরের কুসুম গরম পানি","Lukewarm dough water"),Math.round(flourG*0.6)]);
@@ -5357,7 +5413,7 @@ function detailedProcess(r,factor){const proc=buildRecipeProcess(r,factor,oilFoo
    `Add ${names.map(f=>f.en).join(", ")} in the amounts above, cover and cook on medium-low. Stir 2-3 times, splashing water if it catches. Done when tender but not mushy and colours stay bright. Season with ${sweet?"a pinch of":tspText(saltTsp,"en")} salt, taste at the end and adjust a little at a time.`);
   push("finish",3,"আঁচ বন্ধ করে 2-3 মিনিট ঢেকে রাখুন। গরম গরম পরিবেশন করুন; বেঁচে গেলে ঠান্ডা করে ঢেকে ফ্রিজে রাখুন ও একবারই গরম করুন।",
    "Rest covered 2-3 minutes. Serve hot; refrigerate leftovers covered and reheat only once.")}
- return{...proc,quantities,steps,saltTsp,oilMl:Math.round(oilG)}}
+ return{...proc,quantities,steps,saltTsp,oilMl}}
 
 // ---- notifications / reminders from app state + clock ----
 function buildReminders(){const now=new Date();const st=homeMealState(now);const nm=st.focus;const out=[];
@@ -6090,7 +6146,7 @@ function targetNutrientsOf(m){
 function planNutrition(daysCount){
   daysCount=daysCount||7;
   const days=plan30().slice(0,daysCount);
-  const key=planCache.key+"|"+daysCount+"|"+memberSignature(S.members)+"|"+oilFoodId();
+  const key=planCache.key+"|"+daysCount+"|"+memberSignature(S.members)+"|"+oilFoodId()+"|g"+guestsToday();
   if(planNutritionCache.key===key&&planNutritionCache.val)return planNutritionCache.val;
   const members=S.members.length?S.members:[null];
   const perMember=members.map(m=>{
@@ -6546,7 +6602,7 @@ function mealAllHtml(){const sched=mealSchedule();const mins=new Date().getHours
  h+='<div class="card"><h2>'+icon("check",26)+t("আজকের হিসাব","Today's log")+"</h2>"+
  (totAll.count?'<p class="sub">'+t("খাওয়া হয়েছে জনপ্রতি প্রায় ","Eaten so far, about ")+"<b>"+bnNum(totAll.kcal)+" "+t("ক্যালোরি","kcal")+"</b>"+
   (totAll.protein?" · "+t("প্রোটিন ","protein ")+"<b>"+bnNum(totAll.protein)+"g</b>":"")+
-  " · "+t("খাবারের হিসাবি খরচ ","meal cost about ")+"<b>"+money(totAll.cost)+"</b>"+
+  " · "+t("খাবারের হিসাবি খরচ ","meal cost about ")+"<b>"+money(totAll.cost)+"</b>"+(guestsToday()>0?" ("+guestNote()+")":"")+
   (dailyBudget?" ("+t("দিনের বাজেট ","of daily budget ")+money(dailyBudget)+t("-এর ",", ")+bnNum(Math.round(totAll.cost/dailyBudget*100))+"%)":"")+"</p>":"");
  // Every meal of today, past and upcoming alike, answered right here.
  h+=sched.map(x=>{const st=x.status;let line;
@@ -6664,6 +6720,7 @@ function adequacySection(budget){const a=planNutrition(7);const tier=tierOf(budg
  nutritionStatusHtml(a)+
  '<div class="budget-snapshot"><div class="stat"><b>'+money(basket.totalNeed)+'</b><span>'+t("খাবারে ব্যবহৃত উপাদানের খরচ / 30 দিন","Ingredient cost used / 30 days")+'</span></div>'+
  '<div class="stat"><b>'+money(basket.total)+'</b><span>'+t("প্যাকেট কিনতে খরচ, মজুদ বাদে","Purchase-pack cost after stock")+'</span></div></div>'+
+ (guestsToday()>0?'<p class="sub mt">'+icon("guest",15)+" "+guestNote()+t(", শুধু আজকের জন্য ধরা হয়েছে"," , counted for today only")+"</p>":"")+
  budgetChart({items:basket.items.map(i=>({food:i.food,monthlyCost:i.needCost})),spent:basket.totalNeed},budget);
  {const sp=specialPlanInfo(budget);
   h+='<div class="ok-box mt">'+icon("spark",18)+" "+t("শুক্রবার স্পেশাল মাসে ","Friday special ")+"<b>"+bnNum(sp.count)+" "+t("বার","time(s)")+"</b> · "+t("সংরক্ষিত ","reserved ")+"<b>"+money(sp.reserve)+"</b></div>"}
@@ -6674,7 +6731,7 @@ function adequacySection(budget){const a=planNutrition(7);const tier=tierOf(budg
   h+='<div class="amber-box mt">'+t("এই প্ল্যানে যা কম পড়ছে: ","Short in this plan: ")+gaps.map(([k,label])=>label+" "+bnNum(a.pcts[k])+"%").join(", ")+"</div>";
   for(const [k,label] of gaps.slice(0,3)){const gap=a.target[k]-a.planned[k];
    const fixes=nutrientFixes(k,gap,a.factor,familyAllergies(),familyExcludedFoods(),S.diet,priceOf,tier.id);
-   if(fixes.length)h+='<p class="mt"><b>'+label+t(" পূরণের সস্তা উপায়: ",", cheapest fix: ")+"</b>"+fixes.map(f=>esc(langName(f.food))+" "+nutriBtn("food",f.food.id)+" "+t("জনপ্রতি দিনে","per person/day")+" "+qtyLabel(f.food,f.gramsPerDay)+(f.partial?t(" (আংশিক পূরণ হবে)"," (partial fix)"):"")+" ("+t("মাসে প্রায় ","about ")+money(f.extraMonthlyCost)+t("/মাস)",")/month")).join(" · ")+"</p>"}
+   if(fixes.length)h+='<p class="mt"><b>'+label+t(" পূরণের সস্তা উপায়: ",", cheapest fix: ")+"</b>"+fixes.map(f=>esc(langName(f.food))+" "+nutriBtn("food",f.food.id)+" "+t("জনপ্রতি দিনে","per person/day")+" "+qtyLabelEdible(f.food,f.gramsPerDay)+(f.partial?t(" (আংশিক পূরণ হবে)"," (partial fix)"):"")+" ("+t("মাসে প্রায় ","about ")+money(f.extraMonthlyCost)+t("/মাস)",")/month")).join(" · ")+"</p>"}
   }
  h+='<details class="coll"><summary>'+icon("basket",20)+t("30 দিনের প্ল্যানের খাবার তালিকা","Food list for the 30-day plan")+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
  '<table>'+basket.items.map(i=>'<tr><td><b>'+esc(langName(i.food))+'</b> '+nutriBtn("food",i.food.id)+
@@ -6722,7 +6779,7 @@ function homeCookingPage(){const month=new Date().getMonth()+1;const season=SEAS
  let h=homeSheetHead(t("আজকের রান্না","Today's cooking"),"meals");
  h+='<div class="card hero glance"><div class="row"><div class="grow"><h2>'+icon("meals",20)+t("আজ এক নজরে","Today at a glance")+'</h2> '+
  '<span class="glance-meta">'+bnNum(new Date().getDate())+" "+(S.lang==="bn"?MONTH_BN[month-1]:new Date().toLocaleString("en",{month:"long"}))+" · "+esc(langName(season))+(S.loc.area?" · "+esc(S.loc.area):"")+"</span>"+
- '<div class="glance-nums">'+(isSolo()?t("শুধু আপনার জন্য (1 জন)","Just for you (1 person)"):t("পরিবার ","Family ")+bnNum(S.members.length)+" "+t("জন","people"))+" · "+t("বাজেট ","budget ")+budgetLabel()+" · "+t("পুষ্টি ","nutrition ")+bnNum(Math.min(100,Math.round((a.pcts.protein+a.pcts.calcium+a.pcts.iron+a.pcts.fibre)/4)))+"%</div></div>"+
+ '<div class="glance-nums">'+(isSolo()?(guestsToday()>0?t("আপনি + অতিথি ","You + guest ")+bnNum(guestsToday())+t(" জন",""):t("শুধু আপনার জন্য (1 জন)","Just for you (1 person)")):t("পরিবার ","Family ")+bnNum(S.members.length)+" "+t("জন","people")+(guestsToday()>0?" + "+t("অতিথি ","guest ")+bnNum(guestsToday()):""))+" · "+t("বাজেট ","budget ")+budgetLabel()+" · "+t("পুষ্টি ","nutrition ")+bnNum(Math.min(100,Math.round((a.pcts.protein+a.pcts.calcium+a.pcts.iron+a.pcts.fibre)/4)))+"%</div></div>"+
  '<div class="guest-mini"><span>'+icon("guest",16)+t("আজ অতিথি","Guests")+'</span>'+
  '<div class="stepper small"><button data-act="guest" data-v="-1" aria-label="'+t("অতিথি কমান","Fewer guests")+'">−</button><b>'+bnNum(guestsToday())+'</b><button data-act="guest" data-v="1" aria-label="'+t("অতিথি বাড়ান","More guests")+'">+</button></div></div></div></div>';
  h+='<div class="card"><h2>'+icon("meals",24)+t("আজকের রান্না","Today's cooking")+'</h2><p class="sub">'+t("দুপুর+রাত একই রান্না।","One cooking for lunch+dinner.")+"</p>"+
@@ -7542,7 +7599,8 @@ function reportsHtml(){const a7=planNutrition(7),a30=planNutrition(30);
  '<h3 class="mt">'+t("মাসিক হিসাব (30 দিন)","Monthly (30 days)")+'</h3><p>'+t("খাবারে ব্যবহৃত উপকরণের খরচ ","Ingredient cost used ")+"<b>"+money(a30.monthlyCost)+"</b> · "+
  t("ঘরের বাজার বাদ দিয়ে প্যাকেট কিনতে ","Buying packs after home stock ")+"<b>"+money(a30.purchaseMonthlyCost)+"</b> · "+
  t("বাজেট ","budget ")+"<b>"+budgetLabel()+"</b>"+
- (budgetSet()&&a30.purchaseMonthlyCost>S.budget?' <span class="badge amber">'+t("বাজেটের বেশি","Over budget")+"</span>":"")+"</p>"+
+ (budgetSet()&&a30.purchaseMonthlyCost>S.budget?' <span class="badge amber">'+t("বাজেটের বেশি","Over budget")+"</span>":"")+
+ (guestsToday()>0?" ("+guestNote()+t(", শুধু আজকের প্যাকেটের হিসাবে",", in today's pack cost only")+")":"")+"</p>"+
  '<p class="sub">'+t("এ মাসে বাইরে খাওয়া ","Outside food this month ")+money(outsideMonth.reduce((x,o)=>x+(+o.cost||0),0))+" · "+t("লেখা আসল খরচ ","logged actual spend ")+money(spend)+"</p>"+
  (weightRows?'<h3 class="mt">'+t("ওজনের অগ্রগতি","Weight progress")+"</h3>"+weightRows:'<p class="sub mt">'+t("ওজন লিখলে চার্ট আসবে।","Log weight to see the chart.")+"</p>")+
  '<h3 class="mt">'+t("খাবারের ইতিহাস","Meal history")+"</h3>"+
@@ -8007,11 +8065,11 @@ function spiceTiming(id){const m={
  "ada-gura":[t("পেঁয়াজ বাদামি হওয়ার পর","after onion turns golden")],"rosun-bata":[t("পেঁয়াজ বাদামি হওয়ার পর","after onion turns golden")],
  "peyaj-bata":[t("কষানোর শুরুতে","at the start of frying the masala")]};
  return (m[id]||[t("কষানোর সময়, পেঁয়াজের পর","while frying the masala, after onion")])[0]}
-function measureText(f,g){const cup=(per)=>{const c=Math.round(g/per*2)/2;return c>0?" · "+bnNum(c)+" "+t("কাপ","cup"):""};
+function measureText(f,g){const cup=(per)=>{const c=Math.round(g/per*4)/4;return c>0?" · "+bnNum(c)+" "+t("কাপ","cup"):""};
  if(["rice","masoor","mug","butor","khesari","chola","soybean","muri","chira"].includes(f.id))return cup(185);
  if(["atta","maida","suji"].includes(f.id))return cup(120);
- if(f.id==="milk"||f.id==="doi")return " · "+bnNum(Math.round(g))+" "+t("মিলি","ml")+cup(240);
- if(["oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(f.id))return " · "+bnNum(Math.round(g/15*2)/2)+" "+t("টেবিল চামচ","tbsp")+" ("+bnNum(Math.round(g))+" "+t("মিলি","ml")+")";
+ if(f.id==="milk"||f.id==="doi"){const ml=g/(gramsPerUnitFood(f)/1000);return " · "+bnNum(Math.round(ml))+" "+t("মিলি","ml")+cup(240)}
+ if(["oil","mustard-oil","olive-oil","sunflower-oil","ghee"].includes(f.id)){const ml=g/(gramsPerUnitFood(f)/1000);return " · "+bnNum(Math.round(ml/15*2)/2)+" "+t("টেবিল চামচ","tbsp")+" ("+bnNum(Math.round(ml))+" "+t("মিলি","ml")+")"}
  if(f.id==="sugar")return " · "+tspText(Math.max(0.25,Math.round(g/4*4)/4),S.lang);
  if(f.id==="egg")return " · "+bnNum(Math.round(g/50*10)/10)+" "+t("টি ডিম","eggs");
  if(f.id==="onion")return " · "+t("প্রায়","about")+" "+bnNum(Math.max(1,Math.round(g/70)))+" "+t("টি মাঝারি","medium");
@@ -8022,29 +8080,29 @@ function portionText(r,m){
   .filter(i=>!["spices","oil","mustard-oil","olive-oil","sunflower-oil","ghee","salt","onion","sugar"].includes(i.food)&&foodById(i.food))
   .slice(0,4)
   .map(i=>{const f=foodById(i.food);
-   const raw=i.gramsPerPerson*memberIngredientFactor(m,f);
+   const raw=i.gramsPerPerson*(m?memberIngredientFactor(m,f):guestIngredientFactor(f));
    const cooked=cookedGramsForEdible(f,raw);
    const cookedText=Math.abs(cooked-raw)>Math.max(8,raw*0.15)
-     ?" ("+t("রান্না হলে প্রায় ","cooked about ")+qtyLabel(f,cooked)+")":"";
-   return esc(langName(f))+" "+t("কাঁচা ","raw ")+qtyLabel(f,raw)+cookedText});
+     ?" ("+t("রান্না হলে প্রায় ","cooked about ")+qtyLabelEdible(f,cooked)+")":"";
+   return esc(langName(f))+" "+t("কাঁচা ","raw ")+qtyLabelEdible(f,raw)+cookedText});
  return parts.join(" · ")}
 function setRecipeTabActive(v){recipeTab=v;document.querySelectorAll("[data-recipe-tab]").forEach(b=>{const on=b.dataset.recipeTab===v;b.classList.toggle("on",on);b.setAttribute("aria-current",on?"true":"false")})}
-function initRecipeTabs(){const sheet=document.querySelector("#overlay .sheet");if(!sheet||!sheet.querySelector(".recipe-tabs"))return;
- sheet.onscroll=()=>{const head=sheet.querySelector(".recipe-head");
-  const line=sheet.getBoundingClientRect().top+(head?head.offsetHeight:0)+24;let cur=null;
-  sheet.querySelectorAll("[data-recipe-sec]").forEach(sec=>{if(sec.getBoundingClientRect().top<=line)cur=sec.dataset.recipeSec});
-  if(sheet.scrollTop+sheet.clientHeight>=sheet.scrollHeight-4)cur="portions";
-  if(cur&&cur!==recipeTab)setRecipeTabActive(cur)}}
+function initRecipeTabs(){/* Recipe tabs are separate panels now
+ (উপকরণ | রান্নার ধাপ | কে কতটুকু খাবেন): tapping a tab swaps the panel
+ in place, it never scrolls down a long page. Nothing to initialise. */}
 function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+t("রেসিপি","Recipe")+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+"</button></div>"+recipeCard(r||EMPTY_RECIPE);
  const factor=headFactor()*mealMult(r);const proc=detailedProcess(r,factor);const cookedToday=!!(S.cooked&&S.cooked[todayStr()+":"+r.id]);
  const ings=effectiveIngredients(r,oilFoodId()).filter(i=>i.food!=="spices");
  const spices=recipeSpices(r);const n=recipeNutrients(r);const fav=S.favs.includes(r.id);
  const slotLabel=r.fastingOnly==="sehri"?t("সেহরি","Sehri"):r.fastingOnly==="iftar"?t("ইফতার","Iftar"):r.slot==="breakfast"?t("সকালের নাস্তা","Breakfast"):r.slot==="main"?t("দুপুর + রাত","Lunch + dinner"):t("বিকেলের নাস্তা","Snack");
  if(recipeTabFor!==r.id){recipeTabFor=r.id;recipeTab="ingredients"}
- const recipeTabs=[["ingredients",t("উপকরণ","Ingredients")],["steps",t("রান্নার ধাপ","Steps")],["nutrition",t("পুষ্টি তথ্য","Nutrition")],["portions",t("কে কতটুকু খাবেন","Portions")]];
+ if(!["ingredients","steps","portions"].includes(recipeTab))recipeTab="ingredients";
+ const recipeTabs=[["ingredients",t("উপকরণ","Ingredients")],["steps",t("রান্নার ধাপ","Steps")],["portions",t("কে কতটুকু খাবেন","Portions")]];
+ const nextBtn=(v,label,ic)=>'<button type="button" class="btn primary-big block recipe-next" data-act="recipe-tab" data-v="'+v+'">'+icon(ic,22)+label+"</button>";
  let h='<div class="sheet-head recipe-head"><div class="recipe-head-row"><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("ফিরে যান","Back")+'">'+icon("back",18)+'</button><h2>'+esc(langName(r))+'</h2><button class="close-btn icon-only" data-act="close-overlay" aria-label="'+t("বন্ধ করুন","Close")+'">'+icon("close",18)+'</button></div>'+
   '<div class="recipe-tabs" role="navigation" aria-label="'+escAttr(t("রেসিপির অংশ","Recipe sections"))+'">'+
   recipeTabs.map(([v,label])=>'<button type="button" class="'+(recipeTab===v?"on":"")+'" data-act="recipe-tab" data-v="'+v+'" data-recipe-tab="'+v+'" aria-current="'+(recipeTab===v?"true":"false")+'">'+esc(label)+"</button>").join("")+"</div></div>";
+ if(recipeTab==="ingredients"){
  h+='<div class="card hero"><div class="row"><div class="ic" style="background:rgba(255,255,255,.2);color:#fff">'+icon(dishIcon(r),28)+'</div><div class="grow"><span class="badge grey">'+slotLabel+"</span>"+
   '<h2 class="mt" style="margin-top:6px">'+esc(langName(r))+"</h2></div>"+
   '<button class="fav-btn '+(fav?"on":"")+'" data-act="fav" data-v="'+r.id+'" style="color:#fff">'+icon("star",26)+t("প্রিয়","Save")+"</button></div>"+
@@ -8056,8 +8114,9 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
   '<div class="stat"><b>'+fmt1(n.protein/mealMult(r))+'<small>g</small></b><span>'+t("প্রোটিন, জনপ্রতি প্রতি বেলা","Protein per person, per meal")+'</span></div>'+
   '<div class="stat"><b>'+money(recipeCostPerPersonMeal(r))+'</b><span>'+t("খরচ, জনপ্রতি প্রতি বেলা","Cost per person, per meal")+'</span></div></div>'+
   '<p class="sub mt">'+(r.slot==="main"
-    ?t("দুপুর + রাত মিলিয়ে মোট খরচ ","Total cost for lunch + dinner: ")+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>"+t(", জনপ্রতি দুই বেলায় ","; per person for both meals ")+bnNum(Math.round(n.kcal))+" kcal"
-    :(isSolo()?t("আপনার মোট খরচ ","Your total cost: "):t("সবার মোট খরচ ","Total cost for everyone: "))+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>")+"</p></div>"+
+    ?t("দুপুর + রাত মিলিয়ে মোট খরচ ","Total cost for lunch + dinner: ")+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>"+(guestsToday()>0?" ("+guestNote()+")":"")+t(", জনপ্রতি দুই বেলায় ","; per person for both meals ")+bnNum(Math.round(n.kcal))+" kcal"
+    :(guestsToday()>0?(isSolo()?t("আপনি + অতিথিসহ মোট খরচ ","Total cost incl. guest: "):t("সবাই + অতিথিসহ মোট খরচ ","Total cost incl. guests: "))
+      :(isSolo()?t("আপনার মোট খরচ ","Your total cost: "):t("সবার মোট খরচ ","Total cost for everyone: ")))+"<b>"+money(recipeCost(r,{members:S.members,guests:guestsToday()}))+"</b>")+"</p></div>"+
   (dislikeWarnings(r).length?'<div class="alert-box">'+icon("warn",20)+" <b>"+t("সতর্কতা: অপছন্দের খাবার আছে","Warning: contains a disliked food")+"</b><br>"+
    dislikeWarnings(r).map(w=>esc(w.member.name)+" "+t("অপছন্দ করেন","dislikes")+": <b>"+esc(w.foods.map(f=>langName(f)).join(", "))+"</b>").join("<br>")+
    '<br>'+(isSolo()?t("এই রেসিপি আপনার প্ল্যান ও বাজার তালিকায় আসবে না। অন্য রেসিপি বেছে নিন, অথবা আপনার অপছন্দ বদলান (প্রোফাইল → বদলান)।","This recipe stays out of your plan and bazaar list. Pick another recipe, or change your dislikes (Profile → Edit)."):t("এই রেসিপি প্ল্যান ও বাজার তালিকায় আসবে না। অন্য রেসিপি বেছে নিন, অথবা সদস্যের অপছন্দ বদলান (সেটিংস → সদস্য)।","This recipe stays out of plans and the bazaar list. Pick another recipe, or change the member's dislikes (Settings → Members)."))+"</div>":"");
@@ -8068,11 +8127,13 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
  if(S.members.some(m=>+m.age<2))h+='<div class="amber-box">'+icon("warn",17)+" "+t("2 বছরের নিচের শিশুর ভাগ আলাদা করে লবণ-মরিচ ছাড়া বানান।","Make the under-2 portion separately, without salt or chilli.")+"</div>";
  if(hasCondition("diabetes"))h+='<div class="amber-box">'+icon("leaf",17)+" "+(isSolo()?t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে আপনার পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in your portion below."):t("ডায়াবেটিস থাকলে ভাত/আলুর ভাগ প্রায় 30% কম, শাক-ডাল বেশি, নিচে প্রতিজনের পরিমাণে তা ধরা আছে।","With diabetes, take about 30% less rice/potato and more greens/dal, reflected in the per-member portions below."))+"</div>";
  if(hasCondition("hypertension"))h+='<div class="amber-box">'+icon("leaf",17)+" "+t("উচ্চ রক্তচাপ থাকলে লবণ কমানো হয়েছে (দিনে সর্বোচ্চ 3 গ্রাম লক্ষ্য)।","Salt is reduced for high blood pressure (target max 3g/day).")+"</div>";
- h+='<div class="card" id="recipe-sec-nutrition" data-recipe-sec="nutrition"><button type="button" class="btn secondary block nutri-wide" data-nutri="recipe:'+r.id+'">'+icon("chart",20)+t("এই খাবারের পুষ্টি তথ্য দেখুন","See this dish's nutrition")+"</button></div>";
+ }
  const aggItems=aggregateRecipeIngredients([r],{members:S.members,guests:guestsToday()}).items.filter(i=>!i.isSpice);
  const recipeIssues=validateRecipe(r).filter(i=>i.level==="warn");
+ if(recipeTab==="ingredients"){
  h+='<div class="card" id="recipe-sec-ingredients" data-recipe-sec="ingredients"><h2>'+icon("basket",24)+t("কী কী লাগবে, কতটুকু","What you need, and how much")+'</h2>'+
-  '<p class="sub">'+(isSolo()?t("আপনার জন্য মোট পরিমাণ","Total amount for you"):t("সবার জন্য মোট পরিমাণ","Total amount for everyone"))+
+  '<p class="sub">'+(guestsToday()>0?(isSolo()?t("আপনি + অতিথিসহ মোট পরিমাণ","Total amount incl. guest"):t("সবাই + অতিথিসহ মোট পরিমাণ","Total amount incl. guests"))
+   :(isSolo()?t("আপনার জন্য মোট পরিমাণ","Total amount for you"):t("সবার জন্য মোট পরিমাণ","Total amount for everyone")))+
   (r.slot==="main"?t(" (দুপুর + রাত)"," (lunch + dinner)"):"")+" · "+
   t("কাঁচা পরিমাণ রান্নার জন্য, কেনার পরিমাণ হাড়/খোসাসহ","raw amount is for cooking, buying amount includes bone/peel")+"</p>"+
   (recipeIssues.length?'<div class="amber-box mt">'+icon("warn",17)+" "+recipeIssues.map(i=>esc(t(i.bn,i.en))).join(" · ")+"</div>":"")+
@@ -8081,12 +8142,12 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
    const plan=purchasePlanFor(f,item.needGrams,stock);
    const who=S.members.filter(m=>(m.dislikes||[]).includes(f.id));
    const cookedText=Math.abs(item.cookedGrams-item.edibleGrams)>Math.max(15,item.edibleGrams*0.15)
-     ?" · "+t("রান্না হলে প্রায় ","cooked about ")+qtyLabel(f,item.cookedGrams):"";
+     ?" · "+t("রান্না হলে প্রায় ","cooked about ")+qtyLabelEdible(f,item.cookedGrams):"";
    const buyText=Math.abs(item.needGrams-item.edibleGrams)>Math.max(5,item.edibleGrams*0.08)
      ?" · "+t("কেনার হিসাব ","buying amount ")+qtyLabel(f,item.needGrams):"";
    return '<div class="ing-row"><div class="ing-top"><span class="ing-ic" style="--cat:'+foodCategoryById(categoryOfFoodId(f.id)).color+'">'+icon(f.icon,18)+'</span><b>'+esc(langName(f))+"</b>"+nutriBtn("food",f.id)+"</div>"+
     (who.length?'<div class="ing-note"><span class="badge warn-badge">'+icon("warn",12)+" "+esc(who.map(m=>m.name).join(", "))+" "+t("এটা অপছন্দ করেন","dislike this")+"</span></div>":"")+
-    '<div class="ing-qty"><b>'+t("কাঁচা ","Raw ")+qtyLabel(f,item.edibleGrams)+"</b>"+esc(measureText(f,item.edibleGrams))+cookedText+buyText+"</div>"+
+    '<div class="ing-qty"><b>'+t("কাঁচা ","Raw ")+qtyLabelEdible(f,item.edibleGrams)+"</b>"+esc(measureText(f,item.edibleGrams))+cookedText+buyText+"</div>"+
     '<div class="ing-note">'+t("ঘরে আছে ","At home: ")+qtyLabel(f,stock)+
     (plan.missingGrams>1?' · <span class="badge red">'+t("কিনুন ","Buy ")+qtyLabel(f,plan.buyGrams)+"</span>":"")+"</div></div>"}).join("")+"</div>"+
   '<h3 class="mt">'+t("তেল, লবণ, পানি ও মশলা","Oil, salt, water & spices")+'</h3><div class="ing-list">'+
@@ -8099,21 +8160,32 @@ function renderRecipeDetail(r){if(!r||r.empty)return '<div class="sheet-head"><b
   "</div>"+
   '<label>'+t("সাধারণ রান্নার তেল বদলান","Change everyday cooking oil")+"</label>"+oilPicker()+
   (requiredFat(r)?'<p class="sub">'+t("খেয়াল করুন: এই রেসিপির ","Note: this recipe's ")+(requiredFat(r).kind==="mustard"?t("সরিষার তেল","mustard oil"):t("ঘি","ghee"))+t(" সাধারণ তেল বদলালেও বদলাবে না, ওটা এই পদের জন্যই লাগে।"," stays even if you change the everyday oil, this dish needs it.")+"</p>":"")+"</div>";
+ h+=nextBtn("steps",t("রান্নার ধাপ দেখুন","See the cooking steps"),"book");
+ }
  const phases=[["prep",t("প্রস্তুতি","Preparation")],["cook",t("রান্না","Cooking")],["finish",t("পরিবেশন ও সংরক্ষণ","Serving & storage")]];
+ if(recipeTab==="steps"){
  h+='<div class="card" id="recipe-sec-steps" data-recipe-sec="steps"><h2>'+icon("book",24)+t("ধাপে ধাপে রান্না","Step-by-step cooking")+"</h2>"+
   '<button class="btn primary-big block" data-act="cook-start" data-v="'+r.id+'">'+icon("meals",24)+t("এক ধাপ করে রান্না শুরু করুন","Cook one step at a time")+"</button>"+
   
   phases.map(([ph,label])=>{const steps=proc.steps.filter(s=>s.phase===ph);if(!steps.length)return "";
    return '<h3 class="mt">'+label+"</h3><ol style=\"margin:8px 0;padding-left:22px\">"+steps.map(s=>'<li style="margin:8px 0">'+esc(S.lang==="bn"?s.bn:s.en)+' <span class="badge grey">'+icon("clock",13)+" "+bnNum(s.minutes)+" "+t("মিনিট","min")+"</span></li>").join("")+"</ol>"}).join("")+
   "</div>";
- h+='<div class="card" id="recipe-sec-portions" data-recipe-sec="portions"><h2>'+icon(isSolo()?"user":"family",24)+(isSolo()?t("আপনি কতটুকু খাবেন","How much you will eat"):t("কে কতটুকু খাবেন","Who eats how much"))+'</h2>'+
+ h+=nextBtn("portions",t("কে কতটুকু খাবেন দেখুন","See who eats how much"),"family");
+ }
+ if(recipeTab==="portions"){
+ h+='<div class="card" id="recipe-sec-portions" data-recipe-sec="portions"><h2>'+icon(isSolo()&&!guestsToday()?"user":"family",24)+(isSolo()&&!guestsToday()?t("আপনি কতটুকু খাবেন","How much you will eat"):t("কে কতটুকু খাবেন","Who eats how much"))+'</h2>'+
   '<p class="sub">'+t("প্রতি বেলায় প্রত্যেকের ভাগ।","Each person's share at every meal.")+(r.slot==="main"?t(" দুপুর ও রাতে একই রান্না খাওয়া হবে।"," The same cooking is eaten at lunch and dinner."):"")+"</p>"+
   '<div class="ing-list">'+
   S.members.map(m=>'<div class="ing-row"><div class="ing-top"><b>'+esc(m.name)+"</b></div>"+
-   '<div class="ing-qty">'+portionText(r,m)+"</div></div>").join("")+"</div>"+
+   '<div class="ing-qty">'+portionText(r,m)+"</div></div>").join("")+
+  (guestsToday()>0?'<div class="ing-row"><div class="ing-top"><b>'+icon("guest",18)+" "+t("অতিথি","Guest")+" × "+bnNum(guestsToday())+"</b></div>"+
+   '<div class="ing-qty">'+portionText(r,null)+"</div>"+
+   '<div class="ing-note">'+t("প্রতি অতিথির ভাগ, সবার গড় ভাগের সমান","Each guest's share, the household average plate")+"</div></div>":"")+"</div>"+
   '<button class="btn primary-big block" data-act="set-today" data-v="'+r.id+'">'+icon("check",20)+t("আজ এটাই রান্না করব","Cook this today")+"</button>"+
   '<p class="sub mt">'+t("খাওয়া শেষে হোমে খেয়েছি চাপলেই এই রেসিপির উপকরণ ঘরের বাজার থেকে নিজে কমে যাবে।","After eating, tap খেয়েছি on Home and this recipe's ingredients come off the home bazaar by themselves.")+"</p>"+
   feedbackRowHtml(r)+"</div>";
+ h+='<button type="button" class="btn secondary block recipe-next" data-act="close-overlay">'+icon("back",20)+t("বন্ধ করুন","Close")+"</button>";
+ }
  return h}
 
 // ---- storage ----
@@ -8355,7 +8427,8 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
  let h=""+
  '<div class="row"><div class="grow"><b>'+t("মোট খরচ: ","Total: ")+money(total)+'</b><div class="sub">'+bnNum(doneCount)+"/"+bnNum(totalCount)+" "+t("কেনা হয়েছে","bought")+(mode==="today"&&budgetSet()?" · "+t("বাজেট ","budget ")+money(budgetShare):"")+"</div>"+
  '<div class="bar"><i style="width:'+(totalCount?doneCount/totalCount*100:0)+'%"></i></div></div></div>'+
- '<p class="sub mt">'+icon("chart",16)+" "+t("এই বাজেটের প্ল্যানে পুষ্টি: ক্যালোরি ","Nutrition in this budget plan: kcal ")+"<b>"+bnNum(planNutrition(7).pcts.kcal)+"%</b> · "+t("প্রোটিন ","protein ")+"<b>"+bnNum(planNutrition(7).pcts.protein)+"%</b></p>";
+ '<p class="sub mt">'+icon("chart",16)+" "+t("এই বাজেটের প্ল্যানে পুষ্টি: ক্যালোরি ","Nutrition in this budget plan: kcal ")+"<b>"+bnNum(planNutrition(7).pcts.kcal)+"%</b> · "+t("প্রোটিন ","protein ")+"<b>"+bnNum(planNutrition(7).pcts.protein)+"%</b></p>"+
+ (guestsToday()>0?'<p class="sub mt">'+icon("guest",15)+" "+guestNote()+(mode==="today"?t(", আজকের পরিমাণে ধরা হয়েছে",", included in today's quantities"):t(", শুধু আজকের দিনের জন্য ধরা হয়েছে",", counted for today only"))+"</p>":"");
  if(mode!=="today")h+='<p class="sub mt">'+t("বাজেট অংশ ","Budget share ")+money(budgetShare)+"</p>"+
   (overBudget?'<div class="amber-box mt">'+icon("warn",17)+" "+t("বাজেটের বেশি: (","Over budget: (")+money(total)+" > "+money(budgetShare)+t(")"," )")+"</div>":"")+
   (!S.fridge&&mode==="monthly"?'<div class="amber-box mt">'+t("ফ্রিজ নেই বলে মাছ-মাংস মাসের জন্য একবারে কিনবেন না, সাপ্তাহিক তালিকা থেকে কাঁচা জিনিস কিনুন।","Without a fridge, do not buy a month of fish/meat at once, use the weekly list for perishables.")+"</div>":"");
@@ -8415,6 +8488,7 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
 function bazaarText(mode){const{items,spices,total}=bazaarData(mode);
  const title=mode==="today"?t("আজকের বাজার তালিকা","Today's bazaar list"):mode==="weekly"?t("সাপ্তাহিক বাজার তালিকা","Weekly bazaar list"):t("মাসের বাজার তালিকা","Monthly bazaar list");
  const lines=[title+", Daily Meal"];
+ if(guestsToday()>0)lines.push(guestNote()+(mode==="today"?t(", আজকের পরিমাণে ধরা হয়েছে",", included in today's quantities"):t(", শুধু আজকের দিনের জন্য ধরা হয়েছে",", counted for today only")));
  for(const seg of BAZAAR_SEGMENTS){const segItems=items.filter(i=>segmentOfFoodId(i.food.id)===seg.id);
   const segSpices=seg.id==="spice"?spices:[];
   if(!segItems.length&&!segSpices.length)continue;
@@ -9266,12 +9340,10 @@ const actions={
  "guest":v=>{const cur=guestsToday();const next=Math.max(0,Math.min(50,cur+(+v)));S.guests=next;S.guestDate=todayStr();if(next!==cur)pendingGuestPop=true;save();render()},
  "open-recipe":v=>{openRecipeId=v;overlay="recipe";S.recent=[v,...S.recent.filter(x=>x!==v)].slice(0,12);save();render();
    const ov=$("#overlay");if(ov)ov.scrollTop=0},
- "recipe-tab":v=>{const sheet=document.querySelector("#overlay .sheet");
-   const sec=document.getElementById("recipe-sec-"+v);if(!sheet||!sec)return;
-   setRecipeTabActive(v);
-   const head=sheet.querySelector(".recipe-head");
-   const top=sheet.scrollTop+sec.getBoundingClientRect().top-sheet.getBoundingClientRect().top-(head?head.offsetHeight:0)-8;
-   sheet.scrollTo({top:Math.max(0,top),behavior:reducedMotion()?"auto":"smooth"})},
+ "recipe-tab":v=>{if(!["ingredients","steps","portions"].includes(v))return;
+   recipeTab=v;render();
+   const sheet=document.querySelector("#overlay .sheet");
+   if(sheet)sheet.scrollTop=0},
  "fav":v=>{S.favs=S.favs.includes(v)?S.favs.filter(x=>x!==v):[v,...S.favs];save();render()},
  "set-today":v=>{const r=recipeById(v);if(!r)return;
   if(!recipeAllowedFamily(r)){toast(t("এই রেসিপি অ্যালার্জি/খাদ্যাভ্যাস/স্বাস্থ্য-নিয়মের কারণে আজকের প্ল্যানে বসানো যাবে না","This recipe cannot be set today due to allergy/diet/health rules"));return}
