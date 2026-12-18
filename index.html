@@ -1878,7 +1878,9 @@ var EXTRA = [
   ["nazirshail", "নাজিরশাইল চাল", "Nazirshail rice", "rice", "kg", 95, 360, 7, 11, 0.9, 0.8, "grain", undefined],
   ["siddha-chal", "সিদ্ধ চাল", "Parboiled rice (siddha chal)", "rice", "kg", 65, 360, 7, 12, 1.2, 1.5, "grain", undefined],
   ["atap-chal", "আতপ চাল", "Atap rice (raw milled)", "rice", "kg", 60, 360, 6.8, 10, 0.8, 0.7, "grain", undefined],
-  ["brown-rice", "ব্রাউন রাইস", "Brown rice", "rice", "kg", 110, 370, 7.9, 23, 1.5, 3.5, "grain", undefined]
+  ["brown-rice", "ব্রাউন রাইস", "Brown rice", "rice", "kg", 110, 370, 7.9, 23, 1.5, 3.5, "grain", undefined],
+  ["chhana", "ছানা", "Chhana (fresh curd cheese)", "milk", "kg", 450, 265, 18, 208, 0.2, 0, "protein", undefined, "milk"],
+  ["chalkumra", "চালকুমড়া", "Ash gourd (chalkumra)", "gourd", "kg", 50, 13, 0.4, 19, 0.4, 2.9, "veg", undefined]
 ];
 for (const [id, bn, en, icon, unit, refPrice, kcal, protein, calcium, iron, fibre, category, seasons, allergen] of EXTRA) {
   FOODS.push({ id, bn, en, icon, unit, refPrice, kcal, protein, calcium, iron, fibre, category, seasons, allergen });
@@ -1941,7 +1943,8 @@ var FOOD_META = {
   chia:{edible:1,yield:1}, "sunflower-seeds":{edible:.55,yield:1},
   miniket:{edible:.99,yield:2.6}, nazirshail:{edible:.99,yield:2.6},
   "siddha-chal":{edible:.99,yield:2.7}, "atap-chal":{edible:.99,yield:2.5},
-  "brown-rice":{edible:.99,yield:2.4}
+  "brown-rice":{edible:.99,yield:2.4},
+  chhana:{edible:1,yield:1}, chalkumra:{edible:.85,yield:.9}
 };
 function foodMeta(food){
   const f=typeof food==="string"?foodById(food):food;
@@ -2055,7 +2058,8 @@ var VITAMINS = {
   chia: { vitA: 3, vitC: 1.6 }, "sunflower-seeds": { vitA: 3, vitC: 1.4 },
   miniket: { vitA: 0, vitC: 0 }, nazirshail: { vitA: 0, vitC: 0 },
   "siddha-chal": { vitA: 0, vitC: 0 }, "atap-chal": { vitA: 0, vitC: 0 },
-  "brown-rice": { vitA: 0, vitC: 0 }
+  "brown-rice": { vitA: 0, vitC: 0 },
+  chhana: { vitA: 0, vitC: 0 }, chalkumra: { vitA: 0, vitC: 13 }
 };
 // Missing vitamin data stays unknown (null); it is never silently read as 0.
 var vitaminsOf = (foodId) => VITAMINS[foodId] ?? { vitA: null, vitC: null };
@@ -2691,7 +2695,7 @@ function ingredientKind(food){
   if(["oil","mustard-oil","ghee"].includes(f.id))return"oil";
   if(f.id==="salt")return"salt";
   if(f.id==="sugar")return"sugar";
-  if(["milk","doi"].includes(f.id))return"dairy";
+  if(["milk","doi","chhana"].includes(f.id))return"dairy";
   if(["rice","lal-chal","miniket","nazirshail","siddha-chal","atap-chal","brown-rice","atta","whole-atta","maida","beson","suji","muri","chira","oats","potato","mishti-alu"].includes(f.id))return"grain";
   if(f.id==="honey"||f.id==="dark-chocolate"||f.id==="kismis")return"sugar";
   if(["egg","chicken","chicken-sonali","chicken-desi","beef","mutton","buffalo","kolija","shrimp"].includes(f.id)||f.category==="fish"||f.category==="dal"||f.category==="pulse"||["soybean","peanut","til"].includes(f.id))return"protein";
@@ -2717,20 +2721,26 @@ function memberIngredientFactor(m,food){
     if(cond.includes("thyroid-hyper"))factor*=1.05;
   }else if(kind==="dairy"){
     factor=Math.max(base,goal==="pregnancy"||goal==="lactation"||goal==="aging"||age<18?1:base);
+    // Muscle/fat-loss/weight-gain: milk, doi and chhana carry real protein
+    // (and healthy calories for gain), so their portion is protected.
+    if(goal==="muscle"||goal==="athlete"||goal==="fatloss")factor=Math.max(factor,1.15);
+    if(goal==="weightgain")factor=Math.max(factor,1.25);
   }else if(kind==="produce"){
     factor=Math.max(base,age>=10?0.9:base);
-    if(goal==="fatloss")factor*=1.1;
+    if(goal==="fatloss")factor*=1.25; // half the plate is greens/vegetables
   }else if(kind==="grain"){
-    if(goal==="fatloss")factor*=0.82;
+    if(goal==="fatloss")factor*=0.75; // moderate rice share, protein/veg fill the plate
     if(cond.includes("diabetes")||needs.includes("diabetes"))
       factor*=dLevel==="high"?0.75:dType==="gestational"?0.8:dType==="prediabetes"?0.92:0.85;
     if(cond.includes("pcos")||cond.includes("pcod"))factor*=0.88;
     if(cond.includes("thyroid-hypo"))factor*=0.92;
-    if(goal==="weightgain"||goal==="athlete")factor*=1.08;
+    if(goal==="weightgain")factor*=1.15;
+    else if(goal==="athlete"||goal==="muscle")factor*=1.08;
   }else if(kind==="oil"){
     factor=Math.min(base,1.15);
     if(goal==="fatloss"||cond.includes("hypertension")||needs.includes("hypertension"))factor*=0.8;
     if(cond.includes("cholesterol")||cond.includes("heart"))factor*=0.75;
+    if(cond.includes("gastric")||needs.includes("gastric"))factor*=0.65; // light oil for gastric
     if(age<10)factor=Math.min(factor,0.65);
   }else if(kind==="sugar"){
     factor=Math.min(base,0.8);
@@ -2739,6 +2749,7 @@ function memberIngredientFactor(m,food){
       factor*=(dLevel==="high"||dType==="gestational")?0.25:0.5;
     if(cond.includes("pcos")||cond.includes("pcod"))factor*=0.5;
     if(cond.includes("cholesterol")||cond.includes("heart"))factor*=0.7;
+    if(cond.includes("gastric")||needs.includes("gastric"))factor*=0.6;
     if(age<10)factor=Math.min(factor,0.5);
   }else if(kind==="salt"){
     factor=Math.min(base,1);
@@ -2898,9 +2909,15 @@ function recipeSpices(r) {
   // the single jira row, so the bazaar never shows two kinds of jira.
   const strip = (list) => {
     const merged = new Map();
+    let gastric = false;
+    try { gastric = typeof hasGastric === "function" && hasGastric(); } catch (e) {}
     for (const x of list) {
       const id = x.spice === "bhaja-jira" || x.spice === "shahjira" ? "jira" : x.spice;
       if (id === "sorshe-tel") continue;
+      // Gastric segment: chilli/garam masala/chaat/sour spices come out
+      // of the recipe and the bazaar list together; turmeric, coriander,
+      // cumin and a little ginger stay.
+      if (gastric && ["morich", "gorom", "chat-moshla", "tetul", "amchur", "sorshe", "biriyani-moshla"].includes(id)) continue;
       // One purchasable item, form shown per recipe: jira whole for
       // tempering, ground with the masala, or dry-roasted and ground
       // for bharta/chola. Same idea for morich/dhonia powder vs the
@@ -3330,7 +3347,7 @@ function buildLibrary() {
     if (["lau", "pepe", "pumpkin", "fulkopi", "shim", "mula", "kochu", "kachkola", "potol"].includes(v)) styles.push(all.dal);
     return styles;
   };
-  const vegIds = ["potato", "begun", "pepe", "fulkopi", "badhakopi", "shim", "mula", "dhundul", "jhinga", "chichinga", "korola", "potol", "lau", "kochu", "borboti", "pumpkin", "kachkola", "dheros", "broccoli", "capsicum", "beetroot", "mishti-alu", "kochur-loti"];
+  const vegIds = ["potato", "begun", "pepe", "fulkopi", "badhakopi", "shim", "mula", "dhundul", "jhinga", "chichinga", "korola", "potol", "lau", "chalkumra", "kochu", "borboti", "pumpkin", "kachkola", "dheros", "broccoli", "capsicum", "beetroot", "mishti-alu", "kochur-loti"];
   for (const v of vegIds)
     for (const s of vegStylesFor(v)) {
       const vv = foodById(v);
@@ -3668,6 +3685,7 @@ function dailyCapGrams(food) {
     egg: 100,
     milk: 400,
     doi: 250,
+    chhana: 100,
     mola: 70,
     puti: 70,
     kachki: 70,
@@ -3821,6 +3839,7 @@ var TIER_MIN_FOOD = {
   coffee: 3, "green-tea": 2, "whole-atta": 2, "lal-chal": 2, oats: 2,
   chia: 3, "sunflower-seeds": 2, miniket: 2, nazirshail: 3, "brown-rice": 2,
   kolija: 2,
+  chhana: 2,
   tilapia: 2,
   pangas: 2,
   chapila: 2,
@@ -3844,8 +3863,8 @@ function costPerNutrient(food, unitPrice, nutrient) {
 }
 var FIX_CANDIDATES = {
   kcal: ["rice", "atta", "oil", "banana", "potato"],
-  protein: ["soybean", "masoor", "egg", "chola", "mola", "chicken", "tilapia", "milk", "pumpkin-seeds", "almond"],
-  calcium: ["mola", "puti", "kachki", "milk", "doi", "til", "soybean", "greens", "koi", "almond", "tisi"],
+  protein: ["soybean", "masoor", "egg", "chola", "mola", "chicken", "tilapia", "milk", "doi", "chhana", "pumpkin-seeds", "almond"],
+  calcium: ["mola", "puti", "kachki", "milk", "doi", "chhana", "til", "soybean", "greens", "koi", "almond", "tisi"],
   iron: ["kolija", "greens", "palong", "masoor", "egg", "mola", "soybean", "beef", "chola", "pumpkin-seeds", "cashew"],
   fibre: ["whole-atta", "atta", "masoor", "chola", "greens", "peyara", "banana", "oats", "tisi"],
   vitA: ["mola", "greens", "pumpkin", "carrot", "palong", "egg", "kolija", "mishti-alu", "patshak"],
@@ -3869,6 +3888,12 @@ function nutrientFixes(key, gapPerPerson, factor, allergies, dislikes, diet, pri
     const food = foodById(id);
     if (!food) continue;
     if (!foodAllowed(food, allergies, dislikes, diet) || !foodInSeason(food) || !foodFitsTier(food.id, tier))
+      continue;
+    // Gastric segment: never "fix" a gap with sour, liver, ghee or caffeine.
+    let gastricFix = false;
+    try { gastricFix = typeof hasGastric === "function" && hasGastric(); } catch (e) {}
+    if (gastricFix &&
+      ["lebu", "anaras", "kolija", "ghee", "coffee", "tea-leaf", "green-tea"].includes(food.id))
       continue;
     const per100 = foodNutrients(food)[key];
     if (!(per100 > 0))
@@ -3958,7 +3983,7 @@ var PER_MEAL_CAPS = {
   beson: 50, "pumpkin-seeds": 30, "mixed-seeds": 30, tisi: 15, cashew: 30,
   almond: 30, walnut: 30, pistachio: 30, kismis: 40, honey: 20,
   "dark-chocolate": 20, "tea-leaf": 10, coffee: 10, "green-tea": 10,
-  egg: 50, milk: 250, doi: 150,
+  egg: 50, milk: 250, doi: 150, chhana: 80,
   masoor: 40, mug: 40, butor: 40, chola: 40, khesari: 15, soybean: 40, peanut: 30, til: 15,
   shrimp: 70, kolija: 60, mola: 90, puti: 90, kachki: 90,
   greens: 100, palong: 100, datashak: 100, potato: 120, onion: 60, tomato: 100,
@@ -4720,13 +4745,55 @@ const memberDislikeNames=m=>(m.dislikes||[]).map(id=>foodById(id)).filter(Boolea
 function dislikeWarnings(r){const ids=new Set(effectiveIngredients(r,oilFoodId()).map(i=>i.food));
  return S.members.map(m=>({member:m,foods:(m.dislikes||[]).filter(id=>ids.has(id)).map(id=>foodById(id)).filter(Boolean)})).filter(w=>w.foods.length)}
 const recipeAllowedFamily=r=>!!r&&!r.empty&&effectiveIngredients(r,oilFoodId()).every(i=>i.food==="spices"||foodAllowed(foodById(i.food),familyAllergies(),familyExcludedFoods(),S.diet));
-// Fat-loss goal, high cholesterol or heart disease: deep-fried food is
-// never SUGGESTED in the plan, swaps or today picks. It can still be
-// browsed in the recipe list with a clear badge.
-const familyNoFry=()=>S.members.some(m=>memberGoal(m)==="fatloss"||
- (m.needs||[]).includes("fatloss")||(m.conditions||[]).includes("cholesterol")||
- (m.conditions||[]).includes("heart"));
-const recipeSuggestible=r=>recipeAllowedFamily(r)&&!(familyNoFry()&&isDeepFried(r));
+// Goal/health suggestion rules (BD doctors'/nutritionists' general
+// guidance, e.g. Prothom Alo health columns): what a person actually
+// needs for their goal decides the plan, not just any Bengali dish.
+// Deep-fried food is never SUGGESTED for fat loss, muscle building,
+// athletic training, healthy weight gain, high cholesterol, heart
+// disease or gastric/acidity: a fried evening snack works against
+// every one of those goals. It can still be browsed in the recipe
+// list with a clear badge.
+const hasGastric=()=>S.members.some(m=>(m.conditions||[]).includes("gastric")||
+ (m.needs||[]).includes("gastric"));
+const familyNoFry=()=>S.members.some(m=>["fatloss","muscle","athlete","weightgain"].includes(memberGoal(m))||
+ (m.needs||[]).some(x=>["fatloss","muscle","gym","athlete"].includes(x))||
+ (m.conditions||[]).some(x=>["cholesterol","heart","gastric"].includes(x)));
+// Gastric/GERD segment: no deep-fried, no excess spice/chilli/garam
+// masala, no sour/pickle-heavy, no soda/tea/coffee, no heavy
+// biryani/polao/khichuri/paratha/luchi/chop/singara, no bhuna/bharta/
+// chorchori/rezala/dopiaza. Light patla jhol, gentle vegetables
+// (lau, pepe, chalkumra, jhinga, chichinga, mishti kumra, dheros),
+// thin dal, ripe papaya/banana and tok doi if tolerated stay in.
+const GASTRIC_HEAVY_RE=/biryani|বিরিয়ানি|kacchi|কাচ্চি|polao|pulao|পোলাও|khichuri|খিচুড়ি|paratha|পরোটা|luchi|লুচি|rezala|রেজালা|dopiaza|দোপেঁয়াজা|chorchori|চচ্চড়ি|bharta|ভর্তা|bhuna|ভুনা|singara|সিঙ্গারা|samosa|সমুচা|chop|চপ|pakora|পাকোড়া|beguni|বেগুনি|peyaju|পেঁয়াজু|fuchka|ফুচকা|chatpati|চটপটি|halwa|হালুয়া/;
+function gastricSpiceLoad(r){let load=0;
+ for(const sp of recipeSpices(r)){
+  if(sp.spice==="morich")load+=sp.tsp*2;
+  else if(["gorom","biriyani-moshla","chat-moshla","tetul","amchur"].includes(sp.spice))load+=sp.tsp*2;
+  else if(sp.spice==="sorshe")load+=sp.tsp}
+ return load}
+function gastricUnsafe(r){if(!r||r.empty)return false;
+ if(isDeepFried(r))return true;
+ if(GASTRIC_HEAVY_RE.test((r.id+" "+r.bn+" "+r.en).toLowerCase()))return true;
+ if((r.tags||[]).includes("jhal"))return true;
+ const ids=r.ingredients.map(i=>i.food);
+ if(ids.some(id=>["ghee","kachamorich","coffee","tea-leaf","green-tea","dark-chocolate","anaras","beef","mutton","buffalo","kolija"].includes(id)))return true;
+ if(r.ingredients.some(i=>i.food==="lebu"&&i.gramsPerPerson>=15))return true;
+ if(gastricSpiceLoad(r)>1.2)return true;
+ const oil=r.ingredients.filter(i=>["oil","mustard-oil","ghee"].includes(i.food))
+  .reduce((sum,i)=>sum+i.gramsPerPerson,0);
+ return oil>12}
+// Fat loss: no sugary snack either (halwa/payesh/honey/dark chocolate/
+// sweet tea). Protein, fruit, dal, egg, doi and seeds fill the snack.
+function sugarySnack(r){if(!r||r.empty||r.slot!=="snack")return false;
+ if(recipeCategory(r)==="misti")return true;
+ return r.ingredients.some(i=>(i.food==="sugar"&&i.gramsPerPerson>=5)||
+  ["honey","dark-chocolate"].includes(i.food))}
+const familyFatLoss=()=>S.members.some(m=>memberGoal(m)==="fatloss"||(m.needs||[]).includes("fatloss"));
+const familyProteinGoal=()=>S.members.some(m=>["muscle","athlete","fatloss"].includes(memberGoal(m)));
+const recipeSuggestible=r=>recipeAllowedFamily(r)&&
+ !(familyNoFry()&&isDeepFried(r))&&
+ !(hasGastric()&&gastricUnsafe(r))&&
+ !(familyProteinGoal()&&sugarySnack(r));
 function dislikeBadgeHtml(r){const w=dislikeWarnings(r);if(!w.length)return "";
  return ' <span class="badge warn-badge">'+icon("warn",13)+" "+esc(w.map(x=>x.member.name+" "+t("অপছন্দ করেন","dislikes")+": "+x.foods.map(f=>langName(f)).join(", ")).join(" · "))+"</span>"}
 const priceOf=f=>{const p=S.prices[f.id];return p>0?p:f.refPrice};
@@ -5052,10 +5119,10 @@ let recipeByIdMap=null;function recipeById(id){
 function allowedPool(slot){const tier=tierOf().id;
  const fp=fastingPoolFor(slot);
  if(fp){let pool=fp.filter(r=>recipeSuggestible(r)&&recipeFitsTier(r,tier));
-  if(pool.length<3)pool=fp;
+  if(pool.length<3)pool=fp.filter(r=>recipeSuggestible(r));
   return pool.slice().sort((a,b)=>recipePrefScore(b)-recipePrefScore(a))}
  let pool=RECIPES.filter(r=>r.slot===slot&&!r.fastingOnly&&recipeSuggestible(r)&&recipeInSeason(r)&&recipeFitsTier(r,tier));
- if(!pool.length){ensureLibrary();pool=ALL_RECIPES.filter(r=>r.slot===slot&&recipeFitsFasting(r,slot)&&recipeSuggestible(r)&&recipeInSeason(r)&&recipeFitsTier(r,tier))}
+ if(pool.length<10){ensureLibrary();pool=ALL_RECIPES.filter(r=>r.slot===slot&&recipeFitsFasting(r,slot)&&recipeSuggestible(r)&&recipeInSeason(r)&&recipeFitsTier(r,tier))}
  if(!pool.length)pool=ALL_RECIPES.filter(r=>r.slot===slot&&recipeFitsFasting(r,slot)&&recipeSuggestible(r));
  return pool.slice().sort((a,b)=>recipePrefScore(b)-recipePrefScore(a))}
 function todayRecipe(slot){if(S.picks.date===todayStr()&&S.picks[slot]){const r=recipeById(S.picks[slot]);if(r&&recipeSuggestible(r)&&recipeFitsFasting(r,slot))return r}
@@ -5222,7 +5289,31 @@ cr("bf3-atap-khichuri","breakfast","আতপ চালের খিচুড়
 ["Cook atap rice and mug dal khichuri with potato.","Top with a fried egg and serve hot."]),
 cr("main3-miniket-polao","main","মিনিকেট চালের পোলাও + ডিমের কোরমা","Miniket polao + egg korma","rice",15,35,{miniket:100,egg:50,doi:40,onion:50,ghee:6,oil:6,salt:1.25},
 ["মিনিকেট চাল ধুয়ে ঝরিয়ে ঘি-তেলে পোলাও রাঁধুন।","ডিম সেদ্ধ করে দই-পেঁয়াজের কোরমায় দিন।","পোলাও মাঝে মাঝের খাবার, প্রতিদিন নয়।"],
-["Drain washed miniket rice and cook polao in ghee and oil.","Add boiled eggs to a yogurt-onion korma.","Polao is an occasional dish, not daily."])
+["Drain washed miniket rice and cook polao in ghee and oil.","Add boiled eggs to a yogurt-onion korma.","Polao is an occasional dish, not daily."]),
+cr("sn4-dim-dudh","snack","ডিম সেদ্ধ + দুধ","Boiled egg + milk","egg",5,12,{egg:50,milk:200},
+["ডিম পানিতে 9 মিনিট সেদ্ধ করে ঠান্ডা পানিতে রেখে খোসা ছাড়ান।","দুধ ফুটিয়ে কুসুম গরম করুন, চিনি ছাড়া।","বিকালের নাস্তায় ডিম আর এক গ্লাস দুধ, পেশি গঠন ও চর্বি কমানো দুটোতেই প্রোটিন মিলবে, ভাজাপোড়া লাগবে না।"],
+["Boil the egg 9 minutes, cool in water and peel.","Boil the milk and serve warm, without sugar.","Egg plus a glass of milk for the evening snack: protein for muscle building and fat loss, no fried food needed."]),
+cr("sn4-chhana-kola","snack","ছানা + কলা","Chhana + banana","milk",5,0,{chhana:60,banana:70},
+["ছানা হাতে আলতো করে ঝুরঝুরে করুন, চাইলে এক চিমটি লবণ।","কলা কেটে ছানার সাথে মিশিয়ে সাথে সাথে খান।","ছানায় প্রোটিন বেশি, কলা শক্তি দেয়, বিকালের নাস্তা হিসেবে পেটও ভরে।"],
+["Crumble the chhana lightly by hand, a pinch of salt if you like.","Slice the banana, mix with the chhana and eat at once.","Chhana is rich in protein and banana gives energy; a filling evening snack."]),
+cr("sn4-soybean-makha","snack","সয়াবিন মাখা","Soybean makha","dal",10,20,{soybean:35,shosha:50,onion:15,lebu:10},
+["সয়াবিন আগের রাতে ভিজিয়ে নরম সেদ্ধ করুন, পানি ঝরিয়ে হালকা চটকে নিন।","শসা ও পেঁয়াজ কুচি, লবণ আর টেলে গুঁড়া করা আস্ত জিরা মেশান।","লেবুর রস চিপে মেখে পরিবেশন করুন। সস্তায় সবচেয়ে বেশি প্রোটিনের নাস্তা।"],
+["Soak soybean overnight, boil soft, drain and lightly crush.","Mix in chopped cucumber and onion, salt and dry-roasted whole cumin, ground.","Squeeze lemon over and serve. The cheapest high-protein snack."]),
+cr("sn4-doi-badam","snack","টক দই + বাদাম","Tok doi + peanuts","doi",5,8,{doi:150,peanut:20,banana:50},
+["বাদাম শুকনো কড়াইয়ে মুচমুচে ভেজে ঠান্ডা করুন।","টক দই ফেটে কলা কুচি মেশান, উপরে বাদাম ছড়িয়ে দিন।","চিনি ছাড়াই মিষ্টি লাগবে কলায়, প্রোটিন আসবে দই আর বাদাম থেকে।"],
+["Dry-roast peanuts until crisp; cool.","Whisk tok doi with sliced banana and scatter peanuts on top.","Banana sweetens it without sugar; protein comes from doi and peanuts."]),
+cr("bf4-dim-dudh-roti","breakfast","আটার রুটি + ডিম সেদ্ধ + দুধ","Atta roti + boiled egg + milk","egg",10,15,{atta:55,egg:50,milk:150},
+["আটা মেখে রুটি বেলে শুকনো তাওয়ায় ফুলিয়ে সেঁকুন।","ডিম 9 মিনিট সেদ্ধ করে খোসা ছাড়ান।","দুধ ফুটিয়ে কুসুম গরম করে রুটি-ডিমের সাথে পরিবেশন করুন। সকালে প্রোটিন থাকলে পেশি গঠনে সুবিধা হয়।"],
+["Knead atta, roll rotis and puff them on a dry tawa.","Boil the egg 9 minutes and peel.","Serve warm boiled milk with roti and egg. Protein at breakfast helps muscle building."]),
+cr("bf4-chhana-roti","breakfast","হোল গ্রেইন আটার রুটি + ছানা","Whole-grain atta roti + chhana","milk",10,12,{"whole-atta":55,chhana:50,shosha:40,onion:15},
+["হোল গ্রেইন আটা মেখে 10 মিনিট ঢেকে রেখে রুটি সেঁকুন।","ছানায় লবণ, পেঁয়াজ কুচি মেখে নিন।","রুটির সাথে ছানা আর শসা কুচি পরিবেশন করুন।"],
+["Knead whole-grain atta, rest 10 minutes, toast the rotis.","Mix chhana with salt and chopped onion.","Serve chhana and cucumber with the roti."]),
+cr("main4-murgi-lau-jhol","main","ভাত + মুরগির পাতলা ঝোল (লাউ দিয়ে) + পাতলা ডাল","Rice + light chicken jhol with lau + thin dal","chicken",15,40,{rice:95,chicken:90,lau:80,masoor:30,oil:8,onion:25,spices:3},
+["মুরগি টুকরো করে ধুয়ে পানি ঝরান; লাউ বড় টুকরো করুন।","অল্প তেলে পেঁয়াজ নরম করে হলুদ-ধনিয়া-জিরা কষান, ঝাল ও গরম মসলা ছাড়া।","মুরগি ও লাউ দিয়ে মাপা পানি দিয়ে পাতলা ঝোল রান্না করুন, মাংস নরম হলে নামান।","পাশে পাতলা মসুর ডাল। গ্যাস্ট্রিকের জন্যও হালকা, প্রোটিনও যথেষ্ট।"],
+["Cut chicken, wash and drain; cut lau into large pieces.","Soften onion in a little oil, fry turmeric-coriander-cumin, no chilli heat or garam masala.","Cook chicken and lau in measured water as a light jhol until tender.","Serve with thin masoor dal. Gentle for gastric, with enough protein."]),
+cr("main4-mach-chalkumra-jhol","main","ভাত + তেলাপিয়ার পাতলা ঝোল (চালকুমড়া দিয়ে) + পাতলা ডাল","Rice + light tilapia jhol with chalkumra + thin dal","fish",15,35,{rice:95,tilapia:90,chalkumra:80,masoor:30,oil:8,onion:25,spices:3},
+["মাছ ধুয়ে লবণ-হলুদ মাখিয়ে রাখুন; চালকুমড়া বড় টুকরো করুন।","অল্প তেলে পেঁয়াজ নরম করে হলুদ-ধনিয়া-জিরা কষান, অতিরিক্ত মশলা নয়।","চালকুমড়া ও পানি দিয়ে ঝোল ফুটিয়ে মাছ দিন, 8-10 মিনিট রান্না করুন।","পাশে পাতলা ডাল দিয়ে পরিবেশন করুন।"],
+["Rub fish with salt and turmeric; cut chalkumra into large pieces.","Soften onion in a little oil, fry turmeric-coriander-cumin, no excess spice.","Simmer chalkumra in water, add fish and cook 8-10 minutes.","Serve with thin dal alongside."])
 ];
 for(const r of CURATED_RECIPES){if(!ALL_RECIPES.some(x=>x.id===r.id))ALL_RECIPES.push(r)}
 // Named spices for the newer curated dishes (empty list = no spice line,
@@ -5241,7 +5332,12 @@ const CURATED_SPICES={
  "sn3-beetroot-salad":[{spice:"chat-moshla",tsp:0.25}],
  "sn3-walnut-dates":[],"sn3-pistachio":[],"sn3-chia-doi":[],"sn3-sunflower-mix":[],
  "main3-siddha-egg":SPICE_PROFILES.jhol,"main3-brown-rice-chicken":SPICE_PROFILES.bhuna,
- "bf3-atap-khichuri":SPICE_PROFILES.polao,"main3-miniket-polao":SPICE_PROFILES.polao};
+ "bf3-atap-khichuri":SPICE_PROFILES.polao,"main3-miniket-polao":SPICE_PROFILES.polao,
+ "sn4-dim-dudh":[],"sn4-chhana-kola":[],"sn4-doi-badam":[],
+ "sn4-soybean-makha":[{spice:"jira",tsp:0.25,form:"roasted"}],
+ "bf4-dim-dudh-roti":[],"bf4-chhana-roti":[],
+ "main4-murgi-lau-jhol":[{spice:"holud",tsp:0.5},{spice:"dhonia",tsp:1},{spice:"jira",tsp:0.5,form:"ground"},{spice:"ada-gura",tsp:0.5}],
+ "main4-mach-chalkumra-jhol":[{spice:"holud",tsp:0.5},{spice:"dhonia",tsp:1},{spice:"jira",tsp:0.5,form:"ground"},{spice:"ada-gura",tsp:0.5}]};
 for(const r of CURATED_RECIPES)if(CURATED_SPICES[r.id])r.spices=CURATED_SPICES[r.id];
 // ---- sehri & iftar: realistic Ramadan meals, never breakfast food ----
 // Sehri is not breakfast: nobody kneads atta and rolls roti at 4am.
@@ -5359,7 +5455,7 @@ const SIDE_RECIPES=[];
   mk(v,"bhaji",f.bn+" ভাজি",f.en+" bhaji",{[v]:80,oil:5,onion:15,salt:0.6},"veg","bhaji",
    [f.bn+" বেছে ধুয়ে পানি ঝরান।","তেলে রসুন/কালোজিরা ফোড়ন দিয়ে শাক ঢেকে 4-5 মিনিট ভাজি করুন, লবণ দিন।","দুপুর ও রাতে মূল পদের পাশে পরিবেশন করুন।"],
    ["Pick and wash the greens, drain well.","Temper garlic/nigella in oil, stir-fry covered 4-5 minutes with salt.","Serve beside the main dish at lunch and dinner."])}
- for(const v of ["begun","pumpkin","fulkopi","badhakopi","borboti","dheros","capsicum","broccoli","beetroot","mishti-alu","potato","korola","potol","lau","pepe","shim","mula","kochur-loti"]){
+ for(const v of ["begun","pumpkin","fulkopi","badhakopi","borboti","dheros","capsicum","broccoli","beetroot","mishti-alu","potato","korola","potol","lau","pepe","chalkumra","jhinga","chichinga","dhundul","shim","mula","kochur-loti"]){
   const f=foodById(v);
   mk(v,"bhaji",f.bn+" ভাজি",f.en+" bhaji",{[v]:80,oil:6,onion:15,salt:0.6},"veg","bhaji",
    [f.bn+" ছোট টুকরো করে ধুয়ে পানি ঝরান।","তেলে কালোজিরা ও পেঁয়াজ ফোড়ন দিয়ে সবজি হলুদ-লবণে ঢেকে ভাজি করুন, বেশি সেদ্ধ করবেন না।","দুপুর ও রাতে মূল পদের পাশে পরিবেশন করুন।"],
@@ -5407,6 +5503,19 @@ function planPool(slot,month,offset){ensureLibrary();const tier=tierOf().id;
   // Muscle / fat-loss: suggest lal chal and whole-grain atta first.
   if(S.members.some(m=>["muscle","fatloss"].includes(memberGoal(m)))&&
    ids.some(id=>["lal-chal","whole-atta"].includes(id)))b+=2;
+  // Muscle/athlete/fat-loss snack must carry protein (egg, milk, doi,
+  // chhana, chola, soybean, peanut, chicken, fish), never just muri/tea.
+  if(S.members.some(m=>["muscle","athlete","fatloss"].includes(memberGoal(m)))&&r.slot==="snack"){
+   if(ids.some(id=>["egg","milk","doi","chhana","chola","soybean","peanut","chicken"].includes(id)))b+=4;
+   else b-=3}
+  if(S.members.some(m=>["muscle","athlete","fatloss"].includes(memberGoal(m)))&&r.slot!=="snack"&&
+   ids.some(id=>["egg","chicken","chicken-sonali","chicken-desi","tilapia","rui","mola","puti","kachki","masoor","mug","chola","soybean","milk","doi","chhana"].includes(id)))b+=2;
+  if(S.members.some(m=>memberGoal(m)==="weightgain")&&
+   ids.some(id=>["milk","doi","chhana","banana","peanut","egg","khejur"].includes(id)))b+=2;
+  // Gastric: gentle vegetables, thin dal, ripe fruit, tok doi first.
+  if(hasGastric()){
+   if(ids.some(id=>["lau","pepe","chalkumra","jhinga","chichinga","dhundul","pumpkin","dheros","masoor","mug","paka-pepe","banana","doi"].includes(id)))b+=3;
+   if(/ঝোল|jhol/i.test(r.bn+" "+r.en))b+=2}
   // Everyday home dishes first; invented-feeling variety last. A common
   // dish repeating 4-5 times a month is fine.
   if(r.curated||RECIPES.some(x=>x.id===r.id))b+=1;
@@ -5469,6 +5578,12 @@ function specialCandidates(level){
  // Health/diet/allergy/dislikes always win: kidney -> no beef treat either.
  out=out.filter(r=>recipeSuggestible(r)&&!(hasCondition("kidney")&&r.ingredients.some(i=>i.food==="beef"))
   &&!((hasCondition("cholesterol")||hasCondition("heart"))&&r.ingredients.some(i=>["beef","mutton","buffalo"].includes(i.food))));
+ if(hasGastric()||familyFatLoss())out=out.filter(r=>!GASTRIC_HEAVY_RE.test((r.id+" "+r.bn+" "+r.en).toLowerCase()));
+ if((hasGastric()||familyFatLoss())&&!out.length){
+  const light=ALL_RECIPES.find(r=>r.slot==="main"&&recipeSuggestible(r)&&
+   /ঝোল|jhol/i.test(r.bn+" "+r.en)&&
+   r.ingredients.some(i=>["tilapia","rui","mola","chicken"].includes(i.food)));
+  if(light)out=[light]}
  return [...new Map(out.map(r=>[r.id,r])).values()]}
 function specialRecipesFor(allowance,count){
  const cands=specialCandidates(allowance.level);
@@ -5476,6 +5591,10 @@ function specialRecipesFor(allowance,count){
  return Array.from({length:count},(_,i)=>cands[i%cands.length])}
 function specialPlanInfo(budget){
  const allowance=specialAllowance(budget);
+ if(hasGastric()||familyFatLoss()){allowance.menuBn="পাতলা ঝোলের মাছ/মুরগির হালকা স্পেশাল";
+  allowance.menuEn="a light patla-jhol fish/chicken special";
+  allowance.reasonBn=hasGastric()?"গ্যাস্ট্রিকের জন্য বিরিয়ানি-পোলাও-রেজালা নয়, পাতলা ঝোলের হালকা পদেই ভালো-মন্দ হবে।":"চর্বি কমানোর লক্ষ্যে বিরিয়ানি-পোলাও নয়, পাতলা ঝোলের প্রোটিন-সমৃদ্ধ হালকা পদেই ভালো-মন্দ হবে।";
+  allowance.reasonEn=hasGastric()?"For gastric, no biryani-polao-rezala; the treat is a light patla-jhol dish.":"For fat loss, no biryani-polao; the treat is a light protein-rich patla-jhol dish."}
  const fridays=[];
  for(let d=0;d<30;d++){const date=new Date();date.setDate(date.getDate()+d);
   if(date.getDay()===5)fridays.push({offset:d,date})}
@@ -5536,12 +5655,20 @@ function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date
     const wk0=Math.floor(d/7);weekCounts[wk0]=weekCounts[wk0]||{};const pf0=primaryFood(day[slot]);weekCounts[wk0][pf0]=(weekCounts[wk0][pf0]||0)+1}
    else if(d===0&&S.picks.date===todayStr()&&S.picks[slot]&&recipeById(S.picks[slot])&&recipeSuggestible(recipeById(S.picks[slot]))&&recipeFitsFasting(recipeById(S.picks[slot]),slot)){day[slot]=recipeById(S.picks[slot])}
    else{const pool=planPool(slot,month,d);if(!pool.length){day[slot]=emptyRecipeFor(slot);continue}
-    let step=[37,29,23,17,13,11,7,5,3].find(s=>gcd(s,pool.length)===1)||1;
-    const start=((absDay*step+(slot==="breakfast"?0:slot==="main"?11:23))%pool.length+pool.length)%pool.length;
+    // Pool is score-sorted for this family's goals/conditions. Rotate
+    // the daily start inside the top slice so goal-fit dishes actually
+    // get picked, with the rest only as fallback; variety comes from
+    // the rotating start plus the 7-day no-repeat rule.
+    const topN=Math.max(8,Math.min(pool.length,Math.ceil(pool.length*0.35)));
+    let step=[37,29,23,17,13,11,7,5,3].find(s=>gcd(s,topN)===1)||1;
+    const start=((absDay*step+(slot==="breakfast"?0:slot==="main"?11:23))%topN+topN)%topN;
+    const order=[];
+    for(let k=0;k<topN;k++)order.push((start+k)%topN);
+    for(let k=topN;k<pool.length;k++)order.push(k);
     let chosen=null;
     const wk=Math.floor(d/7);weekCounts[wk]=weekCounts[wk]||{};
     const hasFood=(cand,id)=>cand.ingredients.some(i=>i.food===id);
-    for(let pass=0;pass<2&&!chosen;pass++)for(let k=0;k<pool.length;k++){const cand=pool[(start+k)%pool.length];
+    for(let pass=0;pass<2&&!chosen;pass++)for(const idx of order){const cand=pool[idx];
      if(recent[slot].includes(cand.id))continue;
      if(pass===0&&slot==="main"&&primaryFood(cand)===lastPrimary.main)continue;
      if(spentPlan+costOf(cand)>(d+1)*dailyBudget*1.02+dailyBudget*0.5)continue;
@@ -5554,7 +5681,7 @@ function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date
     if(!chosen){const cands=pool.filter(c=>!(slot==="main"&&(hasFood(c,"beef")||hasFood(c,"mutton")||hasFood(c,"buffalo"))&&((weekCounts[wk].beef||0)+(weekCounts[wk].mutton||0)+(weekCounts[wk].buffalo||0))>=1));
      // Cheapest feasible, with a small penalty for repeating within 7 days:
      // on a very tight budget repeating a cheap staple beats blowing it.
-     chosen=cands.slice().sort((a,b)=>(costOf(a)*(recent[slot].includes(a.id)?1.15:1))-(costOf(b)*(recent[slot].includes(b.id)?1.15:1)))[0]||pool[start]}
+     chosen=cands.slice().sort((a,b)=>(costOf(a)*(recent[slot].includes(a.id)?1.7:1))-(costOf(b)*(recent[slot].includes(b.id)?1.7:1)))[0]||pool[start]}
     day[slot]=chosen;
     if(slot==="main"&&day[slot]&&!day[slot].empty){const pf=primaryFood(day[slot]);weekCounts[wk][pf]=(weekCounts[wk][pf]||0)+1}}
    spentPlan+=costOf(day[slot]);
@@ -5575,7 +5702,7 @@ function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date
      const primary=sd.ingredients[0]&&sd.ingredients[0].food;
      if(mainIds.has(primary))return false;
      if(mainLeafy&&leafyIds.includes(primary))return false;
-     return recipeAllowedFamily(sd)&&recipeInSeason(sd,month)&&recipeFitsTier(sd,tierId)&&!dislikeWarnings(sd).length});
+     return recipeSuggestible(sd)&&recipeInSeason(sd,month)&&recipeFitsTier(sd,tierId)&&!dislikeWarnings(sd).length});
    if(pool.length){
     const start=((absDay*7)%pool.length+pool.length)%pool.length;
     for(let pass=0;pass<2&&day.sides.length<podN-1;pass++)
@@ -6119,9 +6246,14 @@ function buildReminders(){const now=new Date();const st=homeMealState(now);const
   if(exp.length)out.push({id:"expiry-"+todayStr(),icon:"warn",title:t("মেয়াদ শেষের কাছাকাছি","Expiring soon"),
    body:exp.slice(0,4).map(x=>pantryItemName(x)+" ("+x.expiry+")").join(", "),act:"storage",v:"home",urgent:exp.some(x=>x.expiry<todayStr())});
  }catch(e){}
- const hourBlock=Math.floor(now.getHours()/3);
- if(now.getHours()>=7&&now.getHours()<22&&!isFastingNow(now))out.push({id:"water-"+todayStr()+"-"+hourBlock,icon:"water",title:t("পানি খান","Drink water"),
-  body:t("এক গ্লাস পানি খান","Have a glass of water"),act:"home-page",v:"home-water"});
+ {const minsNow=now.getHours()*60+now.getMinutes();
+  const goal=waterGoal();const drunk=Math.min(14,+(S.water||{})[todayStr()]||0);
+  const slot=waterReminderSlots().find(x=>minsNow>=x.mins&&minsNow<x.mins+90&&drunk<x.dueGlasses);
+  if(slot&&drunk<goal.glasses&&!isFastingNow(now))out.push({id:"water-"+todayStr()+"-"+slot.idx,icon:"water",
+   title:t("পানি খাওয়ার সময় হয়েছে","Time to drink water"),
+   body:t("সময় পেরিয়ে গেছে — আরো ","Time has passed — another ")+bnNum(Math.min(slot.per,goal.glasses-drunk))+
+    t(" গ্লাস পানি খাওয়ার সময় হয়েছে। আজ "," glass(es) are due. Today ")+bnNum(drunk)+"/"+bnNum(goal.glasses)+t(" গ্লাস।"," glasses."),
+   act:"home-page",v:"home-water"})}
  if(guestsToday()>0)out.push({id:"guest-"+todayStr(),icon:"guest",title:t("আজ অতিথি ","Guests today: ")+bnNum(guestsToday())+" "+t("জন",""),
   body:t("পরিমাণ অতিথিসহ হিসাব করা","Quantities include guests"),act:"goto",v:"home"});
  try{const a=planNutrition(7);const worst=Math.min(a.pcts.protein,a.pcts.calcium,a.pcts.iron,a.pcts.fibre);
@@ -6132,10 +6264,10 @@ function buildReminders(){const now=new Date();const st=homeMealState(now);const
   title:sp.next.offset===0?t("আজ শুক্রবার স্পেশাল দিন","Today is the Friday treat day"):t("শুক্রবার স্পেশাল আসছে","Friday treat coming"),
   body:langName(sp.next.recipe)+" · "+(sp.next.offset===0?t("আজ দুপুরে এই স্পেশাল রান্না হবে","This special is cooked today at lunch"):bnNum(sp.next.offset)+" "+t("দিন পরে, বাজারে যা লাগবে গুছিয়ে রাখুন","days away, set aside what the bazaar needs")),
   act:"open-recipe",v:sp.next.recipe.id,urgent:sp.next.offset===0})}catch(e){}
- if(S.shopping==="weekly"&&now.getDay()===5)out.push({id:"weekly-bazaar-"+todayStr(),icon:"calendar",title:t("সাপ্তাহিক বাজারের দিন","Weekly bazaar day"),
+ if(now.getDay()===5&&now.getHours()<12)out.push({id:"weekly-bazaar-"+todayStr(),icon:"calendar",title:t("সাপ্তাহিক বাজারের দিন","Weekly bazaar day"),
   body:t("শুক্রবার, সপ্তাহের কাঁচা বাজারের তালিকা গুছিয়ে নিন","Friday, prepare the week's fresh bazaar list"),act:"bazaar",v:"weekly"});
- if(S.shopping==="monthly"&&now.getDate()>=28)out.push({id:"monthly-bazaar-"+todayStr().slice(0,7),icon:"calendar",title:t("মাসের বাজারের সময়","Monthly bazaar time"),
-  body:t("শুকনা বাজার ও মশলার মজুদ চেক করুন","Check dry goods and spice stock"),act:"bazaar",v:"monthly"});
+ if(now.getDate()===1&&now.getHours()<12)out.push({id:"monthly-bazaar-"+todayStr().slice(0,7),icon:"calendar",title:t("মাসিক বাজারের দিন","Monthly bazaar day"),
+  body:t("শুকনা বাজার ও ডিপ ফ্রিজের তালিকা তৈরি","The monthly dry-goods and deep-freeze list is ready"),act:"bazaar",v:"monthly"});
  if(pricesStale())out.push({id:"prices-stale-"+todayStr().slice(0,7),icon:"market",
   title:t("দাম পুরনো হতে পারে","Prices may be out of date"),
   body:t("দাম "+bnNum(priceAgeDays())+" দিন আগের। ইন্টারনেট চালু করে অ্যাপ আবার খুললে প্রতিদিনের নতুন দাম নিজে থেকে আসবে।",
@@ -6300,7 +6432,8 @@ pistachio:[28,45,2.2,121,1.16,1],kismis:[79,.5,.4,26,.31,11],honey:[82,0,.2,11,.
 oats:[66,6.9,4,177,.43,2],chia:[42,31,4.6,335,.99,16],
 "sunflower-seeds":[20,51,5,325,.9,9],miniket:[79,.6,1.1,23,.2,5],
 nazirshail:[78,.7,1.2,25,.22,5],"siddha-chal":[77,.8,1.4,35,.3,8],
-"atap-chal":[79,.6,1.1,24,.2,5],"brown-rice":[76,2.9,1.5,43,.32,7]};
+"atap-chal":[79,.6,1.1,24,.2,5],"brown-rice":[76,2.9,1.5,43,.32,7],
+chhana:[3.4,20.8,.3,12,.04,18],chalkumra:[3,.2,.1,10,.04,2]};
 const EXTRA_NUT_CAT={grain:[75,1.5,1.5,60,.3,5],pulse:[60,3,3,120,.8,15],protein:[0,5,1.5,25,.1,70],
 veg:[5,.3,.3,20,.06,20],fruit:[14,.3,.2,15,.08,2],fat:[0,100,0,0,0,0],other:[20,1,1,30,.1,50]};
 const ANIMAL_IDS=new Set(["egg","milk","doi","chicken","chicken-sonali","chicken-desi","beef","mutton","buffalo","kolija","shrimp","mola","tilapia","rui","ilish","pangas","koi","shing","pabda","tengra","puti","kachki","chapila","boal"]);
@@ -6562,7 +6695,11 @@ document.addEventListener("keydown",function(e){
   openNutrition(v.slice(0,i),v.slice(i+1))}});
 
 // ---- Notification settings and scheduling ----
-function notifPrefs(){return S.notif||{meal:true,mealMins:30,water:true,waterMins:120,bazaar:true,expiry:true,quietStart:"22:00",quietEnd:"07:00"}}
+function notifPrefs(){const n=S.notif||{};
+ return{meal:n.meal!==false,
+  prepMins:[60,120,180,240].includes(+n.prepMins)?+n.prepMins:180,
+  water:n.water!==false,bazaar:n.bazaar!==false,expiry:n.expiry!==false,
+  quietStart:n.quietStart||"22:00",quietEnd:n.quietEnd||"07:00"}}
 function notifPermission(){return ("Notification" in window)?Notification.permission:"unsupported"}
 function notifToggleRow(key,ic,title,desc){
  const on=!!notifPrefs()[key];
@@ -6588,17 +6725,14 @@ function notifSettingsHtml(){
  const n=notifPrefs();
  let h='<h3>'+icon("bell",20)+t("Notification","Notifications")+"</h3>";
  h+='<div class="mt">'+phoneNotifInnerHtml()+"</div>";
- h+=notifToggleRow("meal","meals",t("খাবারের Notification","Meal reminder"),
-   t("প্রতিবেলার খাবারের আগে Notification দেবে","Reminds you before each meal"))+
- '<label>'+t("খাবারের কত মিনিট আগে","How many minutes before the meal")+'</label><div class="seg">'+
- [15,30,45,60].map(function(v){return '<button class="'+(+n.mealMins===v?"on":"")+'" data-act="notif-meal-mins" data-v="'+v+'">'+bnNum(v)+" "+t("মিনিট","min")+"</button>"}).join("")+"</div>"+
+ h+=notifToggleRow("meal","meals",t("রান্নার প্রস্তুতির Notification","Cooking prep reminder"),
+   t("প্রতিবেলা খাবারের 3 ঘণ্টা আগে, খাবারের নামসহ মনে করাবে","3 hours before each meal, with the dish name"))+
+ '<label>'+t("রান্নার কত আগে মনে করাবে","How long before cooking")+'</label><div class="seg">'+
+ [60,120,180,240].map(function(v){return '<button class="'+(n.prepMins===v?"on":"")+'" data-act="notif-prep-mins" data-v="'+v+'">'+bnNum(v/60)+" "+t("ঘণ্টা আগে","h before")+"</button>"}).join("")+"</div>"+
  notifToggleRow("water","water",t("পানি খাওয়ার Notification","Water reminder"),
-   t("দিনের বেলায় মাঝে মাঝে পানি খেতে মনে করাবে","Reminds you to drink water during the day"))+
- '<label>'+t("কতক্ষণ পরপর","How often")+'</label><div class="seg">'+
- [[60,t("1 ঘণ্টা","1 hour")],[90,t("দেড় ঘণ্টা","1.5 hours")],[120,t("2 ঘণ্টা","2 hours")],[180,t("3 ঘণ্টা","3 hours")]].map(function(x){
-  return '<button class="'+(+n.waterMins===x[0]?"on":"")+'" data-act="notif-water-mins" data-v="'+x[0]+'">'+x[1]+"</button>"}).join("")+"</div>"+
+   t("দিনে সর্বোচ্চ 4 বার, লক্ষ্য পূরণ হলে আর আসবে না","At most 4 a day, stops once your goal is met"))+
  notifToggleRow("bazaar","basket",t("বাজারের Notification","Bazaar reminder"),
-   t("আজ বাজারে যা কিনতে হবে, সকালে মনে করাবে","Reminds you in the morning what to buy today"))+
+   t("মজুদ কম থাকলে, শুক্রবার সাপ্তাহিক ও মাসের 1 তারিখে মাসিক বাজার — সব দুপুর 12টার আগে","Low stock, Friday weekly and 1st-of-month bazaar — all before noon"))+
  notifToggleRow("expiry","warn",t("মেয়াদের Notification","Expiry reminder"),
    t("ঘরের বাজারের কোনো জিনিসের মেয়াদ শেষের পথে থাকলে জানাবে","Warns when something at home is near expiry"))+
  '<label>'+t("নিরব সময় (এই সময়ে Notification যাবে না)","Quiet hours (no notifications then)")+'</label>'+
@@ -6655,25 +6789,53 @@ function hhmmOf(mins){mins=((mins%1440)+1440)%1440;
 // (sehri uses its own remind time), water slots through the day.
 // Quiet hours are honoured (sehri excepted, same as local reminders).
 // Full text stays on the phone; the server only gets time + kind.
+// Water reminder slots: at most 4 a day, each covering about two
+// glasses of the personal goal.
+function waterReminderSlots(){const g=waterGoal();
+ const per=Math.max(1,Math.round(g.glasses/4));
+ const times=[9*60,12*60+30,16*60,19*60+30];
+ return times.map((mins,i)=>({mins,idx:i,dueGlasses:Math.min(g.glasses,per*(i+1)),per}))}
 function pushReminders(){const n=notifPrefs();const out=[];
  const quietAt=function(mins){const d=new Date();
   d.setHours(Math.floor(mins/60),mins%60,0,0);return inQuietHours(d)};
  if(n.meal){for(const m of mealSchedule()){
-  const at=(m.key==="sehri"&&m.remindMins!=null)?m.remindMins
-   :((m.mins-(+n.mealMins||30))%1440+1440)%1440;
-  if(m.key!=="sehri"&&quietAt(at))continue;
+  let at=(m.key==="sehri"&&m.remindMins!=null)?m.remindMins
+   :((m.mins-n.prepMins)%1440+1440)%1440;
+  // Breakfast 3 hours before is deep night: remind the evening
+  // before at 8pm instead, with tomorrow's dish name.
+  const eveningBefore=m.key!=="sehri"&&at<6*60;
+  if(eveningBefore)at=20*60;
+  else if(m.key!=="sehri"&&quietAt(at))continue;
+  let dish=m.recipe;
+  if(eveningBefore){try{dish=planRecipe(m.slot,1)}catch(e){}}
   out.push({time:hhmmOf(at),kind:"meal",key:m.key,
    title:m.key==="sehri"?t("সেহরির রিমাইন্ডার","Sehri reminder")
-    :m.label+t(" আসছে"," coming up"),
+    :t("রান্নার প্রস্তুতি: ","Cooking prep: ")+(eveningBefore?t("কাল ","tomorrow's "):"")+m.label,
    body:m.key==="sehri"?sehriWindowText(m)
-    :fmtMealTime(m.h,m.m)+t("। রান্নার প্রস্তুতি নিন।",". Get ready to cook."),
-   act:"meal:"+m.key,tag:"daily-meal-meal-"+m.key})}}
- if(n.water){const step=Math.max(30,+n.waterMins||120);
-  for(let mins=8*60;mins<21*60;mins+=step){if(quietAt(mins))continue;
-   out.push({time:hhmmOf(mins),kind:"water",key:"water",
-    title:t("পানি খান","Drink water"),
-    body:t("এক গ্লাস পানি খেয়ে নিন।","Have a glass of water."),
+    :langName(dish)+" · "+fmtMealTime(m.h,m.m)+t("। বাজার ও উপকরণ গুছিয়ে রাখুন।",". Get the bazaar and ingredients ready."),
+   act:"recipe:"+dish.id,tag:"daily-meal-meal-"+m.key})}}
+ if(n.water){for(const slot of waterReminderSlots()){
+   if(quietAt(slot.mins))continue;
+   out.push({time:hhmmOf(slot.mins),kind:"water",key:"water-"+slot.idx,
+    title:t("পানি খাওয়ার সময় হয়েছে","Time to drink water"),
+    body:t("সময় পেরিয়ে গেছে — আরো ","Time has passed — another ")+bnNum(slot.per)+
+     t(" গ্লাস পানি খাওয়ার সময় হয়েছে।"," glass(es) of water are due."),
     act:"water",tag:"daily-meal-water"})}}
+ if(n.bazaar){
+  // Stock check every morning before noon; the item names stay on
+  // the phone (local reminder), the push text is generic.
+  if(!quietAt(8*60))out.push({time:"08:00",kind:"bazaar",key:"stock",
+   title:t("ঘরের বাজার দেখুন","Check the home bazaar"),
+   body:t("আজ ও কাল সকালের রান্নায় কোনো জিনিস কম থাকলে দুপুরের আগেই কিনে আনুন।","If anything for today or tomorrow's breakfast is low, buy it before noon."),
+   act:"bazaar",tag:"daily-meal-bazaar"});
+  out.push({time:"07:00",kind:"bazaar-weekly",key:"weekly",dow:5,
+   title:t("সাপ্তাহিক বাজারের দিন","Weekly bazaar day"),
+   body:t("শুক্রবার — সপ্তাহের কাঁচাবাজারের তালিকা তৈরি। চাপ দিলে তালিকা খুলবে।","Friday — the weekly fresh bazaar list is ready. Tap to open it."),
+   act:"bazaar-weekly",tag:"daily-meal-bazaar-weekly"});
+  out.push({time:"08:30",kind:"bazaar-monthly",key:"monthly",dom:1,
+   title:t("মাসিক বাজারের দিন","Monthly bazaar day"),
+   body:t("মাসের 1 তারিখ — শুকনা বাজার ও ডিপ ফ্রিজের তালিকা তৈরি। চাপ দিলে তালিকা খুলবে।","The 1st — the monthly dry-goods and deep-freeze list is ready. Tap to open it."),
+   act:"bazaar-monthly",tag:"daily-meal-bazaar-monthly"})}
  return out.sort((a,b)=>a.time<b.time?-1:a.time>b.time?1:0)}
 async function writePushConfig(reminders,tz){try{
  if(!("caches" in window))return;
@@ -6720,13 +6882,13 @@ async function syncPushSubscription(force){try{
  await writePushConfig(reminders,tz);
  if(!pushApiReady())return true;
  const sig=JSON.stringify([sub.endpoint,
-  reminders.map(r=>r.time+r.kind),tz]);
+  reminders.map(r=>r.time+r.kind+(r.dow??"")+(r.dom??"")),tz]);
  if(!force&&sig===pushLastSig)return true;
  const res=await fetch(PUSH_API.replace(/\/$/,"")+"/subscribe",{
   method:"POST",headers:{"Content-Type":"application/json"},keepalive:true,
   body:JSON.stringify({subscription:sub.toJSON?sub.toJSON():sub,
    times:reminders.map(r=>r.time),
-   reminders:reminders.map(r=>({time:r.time,kind:r.kind})),tz:tz})});
+   reminders:reminders.map(r=>({time:r.time,kind:r.kind,dow:r.dow,dom:r.dom})),tz:tz})});
  if(res&&res.ok){pushLastSig=sig;pushFailAt=0;return true}
  pushFailAt=Date.now();return false;
  }catch(e){pushFailAt=Date.now();return false}}
@@ -6736,6 +6898,8 @@ setTimeout(()=>{syncPushSubscription()},2500);
 function routeNotifAct(act){try{
  if(!act||act==="home"){actions.goto("home");return}
  if(act==="bazaar")return actions["reminder-go"]("bazaar|today");
+ if(act==="bazaar-weekly")return actions["reminder-go"]("bazaar|weekly");
+ if(act==="bazaar-monthly")return actions["reminder-go"]("bazaar|monthly");
  if(act==="water")return actions["reminder-go"]("home-page|home-water");
  if(act==="storage")return actions["reminder-go"]("storage|home");
  const p=String(act).split(":");
@@ -6774,10 +6938,28 @@ function notifOnce(key,title,body,act){
  // app is open the local fallback and the server push replace each
  // other instead of showing two notifications for one reminder.
  const tag=key.indexOf("meal-ask-")===0?"daily-meal-"+key
+  :key.indexOf("meal-prep-")===0?"daily-meal-meal-"+key.slice(10)
   :key.indexOf("meal-")===0?"daily-meal-meal-"+key.slice(5)
   :key==="sehri-remind"?"daily-meal-meal-sehri"
   :key.indexOf("water-")===0?"daily-meal-water":null;
  sendPhoneNotification(title,body,act,tag).then(sent=>{if(!sent)toast(title)}).catch(()=>toast(title))}
+// Missing/low items for the next cooking: today's remaining meals
+// plus tomorrow's breakfast (so breakfast shopping is reminded the
+// day before, before noon). Item names never leave the phone.
+function stockAlertItems(){
+ const mins=new Date().getHours()*60+new Date().getMinutes();
+ const recipes=[];
+ for(const m of mealSchedule())if(m.key!=="sehri"&&(m.askMins??m.mins)>mins-30)recipes.push(m.recipe);
+ try{recipes.push(planRecipe("breakfast",1))}catch(e){}
+ const items=aggregateRecipeIngredients(recipes,
+  {members:S.members,guests:guestsToday(),excluded:familyExcludedFoods()}).items;
+ const out=[];
+ for(const item of items){
+  const stock=stockForItem(item);
+  const missing=item.needGrams-stock;
+  if(missing>1)out.push({name:langName(item.food),missing:Math.round(missing),
+   low:stock>1,unit:item.food.unit})}
+ return out.sort((a,b)=>b.missing-a.missing)}
 function checkScheduledNotifications(){
  if(!S.onboarded)return;
  const now=new Date();const n=notifPrefs();const mins=now.getHours()*60+now.getMinutes();
@@ -6796,25 +6978,54 @@ function checkScheduledNotifications(){
   for(const m of mealSchedule()){
    if(m.key==="sehri")continue;
    const diff=m.mins-mins;
-   if(diff>0&&diff<=+n.mealMins){
-    notifOnce("meal-"+m.key,
-     m.label+t(" আসছে"," coming up"),
-     langName(m.recipe)+t(", ", ", ")+fmtMealTime(m.h,m.m)+t("। রান্নার প্রস্তুতি নিন।",". Get ready to cook."),
+   // Cooking prep reminder prepMins (default 3 hours) before the
+   // meal, dish name included; still fires if the app opens later
+   // inside that window, once per meal per day.
+   if(m.key==="breakfast"&&((m.mins-n.prepMins)%1440+1440)%1440<6*60&&mins>=20*60&&mins<21*60){
+    let dish=m.recipe;try{dish=planRecipe("breakfast",1)}catch(e){}
+    notifOnce("meal-prep-tomorrow-breakfast",
+     t("রান্নার প্রস্তুতি: কাল ","Cooking prep: tomorrow's ")+m.label,
+     langName(dish)+" · "+fmtMealTime(m.h,m.m)+
+      t("। বাজার ও উপকরণ গুছিয়ে রাখুন।",". Get the bazaar and ingredients ready."),
+     "recipe:"+dish.id)}
+   else if(diff>0&&diff<=n.prepMins&&(((m.mins-n.prepMins)%1440+1440)%1440>=6*60)){
+    notifOnce("meal-prep-"+m.key,
+     t("রান্নার প্রস্তুতি: ","Cooking prep: ")+m.label,
+     langName(m.recipe)+" · "+fmtMealTime(m.h,m.m)+
+      t("। বাজার ও উপকরণ গুছিয়ে রাখুন।",". Get the bazaar and ingredients ready."),
      "recipe:"+m.recipe.id)}
    else if(diff<=0&&diff>=-60&&!m.status&&m.key===recentMealKey){
     notifOnce("meal-ask-"+m.key,
      m.label+" · "+fmtMealTime(m.h,m.m)+t(", খেয়েছেন?"," , have you eaten?"),
      langName(m.recipe),"meal:"+m.key)}}}
- if(n.water&&now.getHours()>=8&&now.getHours()<21){
-  const slot=Math.floor(mins/Math.max(30,+n.waterMins||120));
-  notifOnce("water-"+slot,t("পানি খান","Drink water"),
-   t("এক গ্লাস পানি খেয়ে নিন।","Have a glass of water."),"water")}
- if(n.bazaar&&now.getHours()>=8&&now.getHours()<12){
-  try{const missing=todayNeeds().filter(function(x){return x.missingGrams>1}).length+
-    todaySpiceNeeds().filter(function(x){return x.missingGrams>1}).length;
-   if(missing)notifOnce("bazaar",t("বাজার করতে হবে","Bazaar to do"),
-    bnNum(missing)+t("টি জিনিস কিনতে হবে। চাপ দিলে তালিকা খুলবে।"," item(s) to buy. Tap to open the list."),"bazaar")}catch(e){}}
- if(n.expiry&&now.getHours()>=9&&now.getHours()<13){
+ if(n.water&&!isFastingNow(now)){
+  const goal=waterGoal();const drunk=Math.min(14,+(S.water||{})[todayStr()]||0);
+  if(drunk<goal.glasses)for(const slot of waterReminderSlots()){
+   if(mins>=slot.mins&&mins<slot.mins+90&&drunk<slot.dueGlasses){
+    notifOnce("water-"+slot.idx,t("পানি খাওয়ার সময় হয়েছে","Time to drink water"),
+     t("সময় পেরিয়ে গেছে — আরো ","Time has passed — another ")+
+      bnNum(Math.min(slot.per,goal.glasses-drunk))+
+      t(" গ্লাস পানি খাওয়ার সময় হয়েছে। আজ "," glass(es) are due. Today ")+
+      bnNum(drunk)+"/"+bnNum(goal.glasses)+t(" গ্লাস হয়েছে।"," glasses so far."),"water");
+    break}}}
+ // Every bazaar notification lands before noon.
+ if(n.bazaar&&mins>=7*60&&mins<12*60){
+  if(now.getDay()===5)notifOnce("bazaar-weekly",
+   t("সাপ্তাহিক বাজারের দিন","Weekly bazaar day"),
+   t("শুক্রবার — সপ্তাহের কাঁচাবাজারের তালিকা তৈরি। চাপ দিলে তালিকা খুলবে।","Friday — the weekly fresh bazaar list is ready. Tap to open it."),
+   "bazaar-weekly");
+  if(now.getDate()===1&&mins>=8*60+30)notifOnce("bazaar-monthly",
+   t("মাসিক বাজারের দিন","Monthly bazaar day"),
+   t("মাসের 1 তারিখ — শুকনা বাজার ও ডিপ ফ্রিজের তালিকা তৈরি। চাপ দিলে তালিকা খুলবে।","The 1st — the monthly dry-goods and deep-freeze list is ready. Tap to open it."),
+   "bazaar-monthly");
+  if(mins>=8*60)try{const missing=stockAlertItems();
+   if(missing.length)notifOnce("bazaar-stock",
+    t("বাজার কম আছে","Stock is low"),
+    missing.slice(0,3).map(x=>x.name+(x.low?t(" (কম আছে)"," (low)"):t(" (নেই)"," (out)"))).join(", ")+
+     (missing.length>3?" +"+bnNum(missing.length-3):"")+
+     t("। আজ ও কাল সকালের রান্নায় লাগবে, দুপুরের আগেই কিনে আনুন।",". Needed for today and tomorrow's breakfast, buy before noon."),
+    "bazaar")}catch(e){}}
+ if(n.expiry&&now.getHours()>=9&&now.getHours()<12){
   const exp=S.pantry.filter(function(x){return x.expiry&&x.expiry<=new Date(Date.now()+3*86400000).toISOString().slice(0,10)});
    if(exp.length)notifOnce("expiry",t("মেয়াদ শেষের কাছাকাছি","Expiring soon"),
    exp.slice(0,3).map(function(x){return pantryItemName(x)}).join(", ")+t(". আগে এগুলো রান্নায় ব্যবহার করুন।",". Use these in cooking first."),"storage")}}
@@ -6953,11 +7164,14 @@ function validatePlan(daysCount){
       issues.push({level:"error",bn:langName(item.food)+" নিষেধ থাকা সত্ত্বেও বাজারে এসেছে",
         en:item.food.en+" is in the bazaar despite a restriction"});
   }
-  for(const day of days)for(const slot of["breakfast","main","snack"]){
-    const r=day[slot];
+  for(const day of days)for(const slot of["breakfast","main","snack",...(day.sides||[])]){
+    const r=typeof slot==="string"?day[slot]:slot;
     if(r&&!r.empty&&!recipeAllowedFamily(r))
       issues.push({level:"error",bn:"নিষেধ থাকা খাবার প্ল্যানে এসেছে: "+langName(r),
         en:"Restricted recipe in plan: "+r.en});
+    else if(r&&!r.empty&&!recipeSuggestible(r))
+      issues.push({level:"error",bn:"লক্ষ্য/স্বাস্থ্য-নিয়মের বাইরের খাবার প্ল্যানে এসেছে: "+langName(r),
+        en:"Recipe against goal/health rules in plan: "+r.en});
   }
   const members=Math.max(1,S.members.length);
   const dailyPerMember=id=>{
@@ -6998,7 +7212,7 @@ const goalsFor=(age,gender,member)=>{
  if(member&&member.gender==="female"&&(member.pregnancy!=="none"||member.breastfeeding))
   goals=goals.filter(g=>!["fatloss","athlete"].includes(g));
  return goals};
-const CONDITIONS=[["diabetes","ডায়াবেটিস","Diabetes"],["hypertension","উচ্চ রক্তচাপ","High blood pressure"],["cholesterol","কোলেস্টেরল বেশি","High cholesterol"],["heart","হার্টের রোগ","Heart disease"],["thyroid-hyper","হাইপার থাইরয়েড","Hyperthyroid"],["thyroid-hypo","হাইপো থাইরয়েড","Hypothyroid"],["pcos","PCOS","PCOS"],["pcod","PCOD","PCOD"],["kidney","কিডনি সমস্যা","Kidney problem"],["anemia","রক্তশূন্যতা (অ্যানিমিয়া)","Anemia"]];
+const CONDITIONS=[["diabetes","ডায়াবেটিস","Diabetes"],["hypertension","উচ্চ রক্তচাপ","High blood pressure"],["cholesterol","কোলেস্টেরল বেশি","High cholesterol"],["heart","হার্টের রোগ","Heart disease"],["gastric","গ্যাস্ট্রিক / অ্যাসিডিটি","Gastric / acidity"],["thyroid-hyper","হাইপার থাইরয়েড","Hyperthyroid"],["thyroid-hypo","হাইপো থাইরয়েড","Hypothyroid"],["pcos","PCOS","PCOS"],["pcod","PCOD","PCOD"],["kidney","কিডনি সমস্যা","Kidney problem"],["anemia","রক্তশূন্যতা (অ্যানিমিয়া)","Anemia"]];
 const DIABETES_TYPES=[["type1","টাইপ 1","Type 1"],["type2","টাইপ 2","Type 2"],["prediabetes","প্রি-ডায়াবেটিস","Prediabetes"],["gestational","গর্ভাবস্থায় ডায়াবেটিস","Gestational"]];
 const DIABETES_LEVELS=[["controlled","নিয়ন্ত্রণে আছে","Controlled"],["high","বেশি (নিয়ন্ত্রণে নেই)","High (not controlled)"]];
 function conditionFields(m){
@@ -7010,7 +7224,7 @@ function conditionFields(m){
   DIABETES_TYPES.map(([v,bn,en])=>'<button type="button" class="chip '+((m.diabetesType||"type2")===v?"on":"")+'" data-act="m-diabetes-type" data-v="'+v+'" aria-pressed="'+((m.diabetesType||"type2")===v)+'">'+t(bn,en)+"</button>").join("")+"</div>"+
   '<label>'+t("ডায়াবেটিসের মাত্রা","Diabetes level")+'</label><div class="chips">'+
   DIABETES_LEVELS.map(([v,bn,en])=>'<button type="button" class="chip '+((m.diabetesLevel||"controlled")===v?"on":"")+'" data-act="m-diabetes-level" data-v="'+v+'" aria-pressed="'+((m.diabetesLevel||"controlled")===v)+'">'+t(bn,en)+"</button>").join("")+"</div>"}
- if(cond.length)h+='<p class="sub">'+t("ডায়াবেটিসে ভাত কম, ফাইবার বেশি; মাত্রা বেশি হলে মিষ্টি বাদ। কোলেস্টেরল/হার্টে ভাজাপোড়া ও চর্বি কম। PCOS/PCOD-তে একই ধরনের খাবার-পরামর্শ। থাইরয়েডে ওষুধের সিদ্ধান্ত ডাক্তারের, খাবার সাধারণ ভারসাম্যপূর্ণ। এটি সাধারণ পুষ্টি-পরামর্শ, চিকিৎসা নয়।","Diabetes: less rice, more fibre; sweets out when the level is high. Cholesterol/heart: less frying and fat. PCOS/PCOD share the same food guidance. Thyroid medicine decisions belong to your doctor; food stays generally balanced. This is general nutrition guidance, not medical advice.")+"</p>";
+ if(cond.length)h+='<p class="sub">'+t("ডায়াবেটিসে ভাত কম, ফাইবার বেশি; মাত্রা বেশি হলে মিষ্টি বাদ। কোলেস্টেরল/হার্টে ভাজাপোড়া ও চর্বি কম। গ্যাস্ট্রিকে ভাজাপোড়া, অতিরিক্ত মশলা-ঝাল, টক-আচার, বিরিয়ানি-পোলাও-পরোটা বাদ, পাতলা ঝোল ও হালকা সবজি। PCOS/PCOD-তে একই ধরনের খাবার-পরামর্শ। থাইরয়েডে ওষুধের সিদ্ধান্ত ডাক্তারের, খাবার সাধারণ ভারসাম্যপূর্ণ। এটি সাধারণ পুষ্টি-পরামর্শ, চিকিৎসা নয়।","Diabetes: less rice, more fibre; sweets out when the level is high. Cholesterol/heart: less frying and fat. Gastric: no deep-fried food, excess spice/chilli, sour/pickle or biryani-polao-paratha; light jhol and gentle vegetables instead. PCOS/PCOD share the same food guidance. Thyroid medicine decisions belong to your doctor; food stays generally balanced. This is general nutrition guidance, not medical advice.")+"</p>";
  return h}
 const conditionLabel=id=>{const c=CONDITIONS.find(x=>x[0]===id);return c?t(c[1],c[2]):id};
 const GOAL_LABEL={strength:["পেশি গঠন","Muscle building"],fatloss:["চর্বি কমানো","Fat loss"],weightgain:["ওজন বাড়ানো","Weight gain"],general:["ওজন ধরে রাখা","Weight maintenance"],athlete:["খেলোয়াড় / বেশি পরিশ্রম","Athlete / hard training"],aging:["বয়সে শক্ত থাকা","Healthy aging"],growth:["উচ্চতা ও বৃদ্ধি","Height & growth"],balanced:["ভারসাম্যপূর্ণ খাবার","Balanced eating"],energy:["সক্রিয় শক্তি","Active energy"]};
@@ -7321,7 +7535,30 @@ function foodArt(cat,size){size=size||56;const c={
  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 64 64" role="img" aria-hidden="true" style="flex:none">'+(c[cat]||c.rice)+"</svg>"}
 const MEAL_COLORS={breakfast:"#1493D6",sehri:"#0B6FA4",lunch:"#07804A",main:"#07804A",snack:"#0E9F8A",iftar:"#0E7490",dinner:"#0E3448"};
 const mealColor=key=>MEAL_COLORS[key]||"#07804A";
-function waterTargetGlasses(){return isSolo()&&selfMember()?memberTargets(selfMember()).waterGlasses:8}
+function waterPrefs(){const p=S.waterPrefs||{};
+ return{activity:p.activity||"normal",sweat:p.sweat||"normal",
+  season:p.season||"auto",temp:(p.temp===""||p.temp==null||!isFinite(+p.temp))?null:+p.temp,
+  glassMl:[200,250,300].includes(+p.glassMl)?+p.glassMl:250}}
+// Personal water goal: age/sex/weight/pregnancy/lactation come from
+// memberTargets; activity, sweat and season/temperature adjust it.
+// A child gets a weight-based goal, never a fixed 8 glasses.
+function waterGoal(member){const m=member||selfMember();const p=waterPrefs();
+ let ml=m?memberTargets(m).waterMl:2000;
+ if(m&&m.activity==="high")ml+=300;else if(m&&m.activity==="low")ml-=150;
+ ml+=p.activity==="heavy"?500:p.activity==="light"?-200:0;
+ ml+=p.sweat==="much"?400:p.sweat==="little"?-200:0;
+ if(p.temp!=null)ml+=p.temp>=34?600:p.temp>=30?400:p.temp>=27?200:p.temp<=18?-250:p.temp<=22?-100:0;
+ else{const mo=new Date().getMonth()+1;
+  const season=p.season==="auto"?(mo>=3&&mo<=6?"summer":mo>=11||mo<=2?"winter":"normal"):p.season;
+  ml+=season==="summer"?400:season==="winter"?-200:0}
+ if(m&&(m.conditions||[]).includes("kidney"))ml=Math.min(ml,1800);
+ ml=Math.max(600,Math.round(ml/50)*50);
+ const glasses=Math.max(3,Math.min(14,Math.ceil(ml/p.glassMl)));
+ return{ml,litres:Math.round(ml/100)/10,glassMl:p.glassMl,glasses}}
+function waterTargetGlasses(){return waterGoal().glasses}
+function waterGoalText(){const g=waterGoal();
+ return bnNum(g.litres)+" "+t("লিটার","litres")+" · "+bnNum(g.glasses)+" "+
+  t("গ্লাস","glasses")+" ("+bnNum(g.glassMl)+"ml "+t("গ্লাস","glass")+")"}
 // Tap glass N sets the count to N; tapping the last filled glass
 // again drops it by one, so a wrong tap is fixed by tapping it.
 function waterGlassBtn(i,n,size){const v=i+1===n?n-1:i+1;
@@ -7473,6 +7710,23 @@ function adequacySection(budget){const a=planNutrition(7);const tier=tierOf(budg
    const fixes=nutrientFixes(k,gap,a.factor,familyAllergies(),familyExcludedFoods(),S.diet,priceOf,tier.id);
    if(fixes.length)h+='<p class="mt"><b>'+label+t(" পূরণের সস্তা উপায়: ",", cheapest fix: ")+"</b>"+fixes.map(f=>esc(langName(f.food))+" "+nutriBtn("food",f.food.id)+" "+t("জনপ্রতি দিনে","per person/day")+" "+qtyLabelEdible(f.food,f.gramsPerDay)+(f.partial?t(" (আংশিক পূরণ হবে)"," (partial fix)"):"")+" ("+t("মাসে প্রায় ","about ")+money(f.extraMonthlyCost)+t("/মাস)",")/month")).join(" · ")+"</p>"}
   }
+ {const goalMembers=a.perMember.filter(pm=>pm.member&&["muscle","athlete","fatloss","weightgain"].includes(memberGoal(pm.member)));
+  for(const pm of goalMembers){
+   const planned=Math.round(pm.planned.protein),target=pm.target.protein,pct=pm.pcts.protein;
+   const who=S.members.length>1?esc(pm.member.name)+": ":"";
+   if(pct>=95)h+='<div class="ok-box mt">'+icon("muscle",17)+" "+who+
+    t("প্রোটিন লক্ষ্য পূরণ হচ্ছে: দিনে প্রায় ","Protein target is met: about ")+"<b>"+bnNum(planned)+"g / "+bnNum(target)+"g</b> ("+bnNum(pct)+"%).</div>";
+   else{const gap=target-pm.planned.protein;
+    const fixes=nutrientFixes("protein",gap,1,familyAllergies(),familyExcludedFoods(),S.diet,priceOf,tier.id);
+    h+='<div class="amber-box mt">'+icon("warn",17)+" "+who+
+     t("প্রোটিন লক্ষ্য পূরণ হচ্ছে না: দিনে প্রায় ","Protein target is NOT met yet: about ")+"<b>"+bnNum(planned)+"g / "+bnNum(target)+"g</b> ("+bnNum(pct)+"%), "+
+     t("ঘাটতি প্রায় ","short by about ")+bnNum(Math.round(gap))+"g. "+
+     (fixes.length?t("সবচেয়ে সস্তা উপায়: ","Cheapest fix: ")+fixes.map(f=>esc(langName(f.food))+" "+t("দিনে","per day")+" "+qtyLabelEdible(f.food,f.gramsPerDay)+(f.partial?t(" (আংশিক পূরণ হবে)"," (partial fix)"):"")+" ("+t("মাসে প্রায় ","about ")+money(f.extraMonthlyCost)+t("/মাস)",")/month")).join(" · ")+". ":"")+
+     (budgetSet()&&basket.totalNeed>budget?t("বর্তমান বাজেটে এই ঘাটতি পূরণ কঠিন, বাজেট বাড়ালে বা সস্তা প্রোটিন (সয়াবিন, ডাল, ডিম, ছোলা) বাড়ালে হিসাব বদলাবে।","At the current budget this gap is hard to close; a higher budget or more cheap protein (soybean, dal, egg, chola) changes the figures.")
+      :t("বাজেট স্লাইডার বাড়িয়ে দেখুন কোন বাজেটে ঘাটতি পূরণ হয়।","Drag the budget slider to see at which budget the gap closes."))+"</div>"}}}
+ if(hasGastric())h+='<div class="ok-box mt">'+icon("heart",17)+" "+
+  t("গ্যাস্ট্রিক segment চালু: প্ল্যান, বিকল্প খাবার ও বাজারে ভাজাপোড়া, অতিরিক্ত মশলা-ঝাল, টক-আচার, চা-কফি আর ভারী বিরিয়ানি-পোলাও-খিচুড়ি-পরোটা নেই। পাতলা মাছের ঝোল, লাউ-পেঁপে-চালকুমড়া-ঝিঙা-চিচিঙ্গা-মিষ্টি কুমড়া-ঢেঁড়স, পাতলা ডাল, পাকা পেঁপে-কলা আর সহ্য হলে টক দই আছে। অল্প অল্প করে কয়েক বেলা খান। এটি সাধারণ পরামর্শ, চিকিৎসা নয়।",
+    "Gastric segment is on: plan, swaps and bazaar carry no deep-fried food, excess spice/chilli, sour/pickle, tea/coffee or heavy biryani-polao-khichuri-paratha. Light fish jhol, lau, pepe, chalkumra, jhinga, chichinga, pumpkin, dheros, thin dal, ripe papaya, banana and tok doi if tolerated are in. Eat small amounts more often. General guidance, not a cure.")+"</div>";
  h+='<details class="coll"><summary>'+icon("basket",20)+t("30 দিনের প্ল্যানের খাবার তালিকা","Food list for the 30-day plan")+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
  '<table>'+basket.items.map(i=>'<tr><td><b>'+esc(langName(i.food))+'</b> '+nutriBtn("food",i.food.id)+
   '<div class="sub">'+t("লাগবে ","Need ")+qtyLabel(i.food,i.needGrams)+" · "+t("ঘরে ","stock ")+qtyLabel(i.food,i.stockGrams)+
@@ -7732,6 +7986,22 @@ function waterStripHtml(){const target=waterTargetGlasses();const n=Math.min(14,
   '<span class="water-bar"><i style="width:'+pct+'%"></i></span></span>'+
   '<span class="water-count"><b>'+bnNum(n)+"/"+bnNum(target)+'</b><small>'+t("গ্লাস","glasses")+'</small></span>'+
   icon("chevron",20)+"</button>"}
+function waterSettingsHtml(){const p=waterPrefs();const g=waterGoal();
+ const seg=(key,opts)=>'<div class="seg">'+opts.map(([v,l])=>
+  '<button type="button" class="'+(String(p[key])===String(v)?"on":"")+'" data-act="water-pref" data-v="'+key+":"+v+'">'+l+"</button>").join("")+"</div>";
+ return '<div class="card"><h2>'+icon("gear",24)+t("পানির লক্ষ্যের settings","Water goal settings")+"</h2>"+
+ '<label>'+t("দিনে কাজ/ব্যায়াম কেমন?","Daily activity / exercise?")+"</label>"+
+ seg("activity",[["light",t("হালকা","Light")],["normal",t("মাঝারি","Normal")],["heavy",t("ভারী/ব্যায়াম","Heavy / exercise")]])+
+ '<label>'+t("ঘাম কেমন হয়?","How much do you sweat?")+"</label>"+
+ seg("sweat",[["little",t("কম","Little")],["normal",t("মাঝারি","Normal")],["much",t("বেশি","Much")]])+
+ '<label>'+t("ঋতু","Season")+"</label>"+
+ seg("season",[["auto",t("মাস অনুযায়ী নিজে","Auto by month")],["summer",t("গরম","Summer")],["normal",t("মাঝারি","Normal")],["winter",t("শীত","Winter")]])+
+ '<label>'+t("আজ তাপমাত্রা জানলে লিখুন (°C, না জানলে খালি)","Today's temperature if known (°C, else empty)")+"</label>"+
+ '<input type="number" min="0" max="50" inputmode="numeric" data-water-temp value="'+(p.temp==null?"":p.temp)+'" placeholder="'+t("যেমন 34","e.g. 34")+'">'+
+ '<label>'+t("আপনার গ্লাস কত বড়?","Your glass size?")+"</label>"+
+ seg("glassMl",[[200,bnNum(200)+"ml"],[250,bnNum(250)+"ml"],[300,bnNum(300)+"ml"]])+
+ '<p class="sub mt">'+t("হিসাব: দিনে প্রায় ","Goal: about ")+"<b>"+waterGoalText()+"</b>"+
+ t("। পানি reminder দিনে সর্বোচ্চ 4 বার আসবে, লক্ষ্য পূরণ হলে বন্ধ।",". Water reminders come at most 4 times a day and stop at the goal.")+"</p></div>"}
 function homeWaterPage(){
  // Water only, as a popup page from Home: glasses, target, last 7 days.
  // Never the reports page.
@@ -7747,7 +8017,8 @@ function homeWaterPage(){
  const metDays=Object.entries(S.water||{}).filter(([k,v])=>k.startsWith(mp)&&(+v||0)>=target).length;
  let h=homeSheetHead(t("আজকের পানি","Water today"),"water");
  h+='<div class="card">'+
-  '<p class="sub">'+t("লক্ষ্য ","Target ")+"<b>"+bnNum(target)+" "+t("গ্লাস","glasses")+"</b></p>"+
+  '<p class="sub">'+t("আপনার লক্ষ্য ","Your target ")+"<b>"+waterGoalText()+"</b>"+
+  t("। বয়স, ওজন, কাজ, ঘাম আর ঋতু অনুযায়ী হিসাব। অসুস্থতায় ডাক্তারের নির্দেশ মানুন।",". From age, weight, activity, sweat and season. Follow medical advice if unwell.")+"</p>"+
   '<div class="water-row mt" role="group" aria-label="'+t("পানির গ্লাস","Water glasses")+'">'+
   Array.from({length:Math.max(target,n)},(_,i)=>waterGlassBtn(i,n,26)).join("")+
   '</div><p class="mt"><b>'+bnNum(n)+" / "+bnNum(target)+" "+t("গ্লাস","glasses")+"</b></p>"+
@@ -7755,6 +8026,7 @@ function homeWaterPage(){
   (n?'<div class="grid2 mt"><button class="btn secondary" data-act="water-set" data-v="'+(n-1)+'">'+icon("minus",19)+t("এক গ্লাস কমান","One glass less")+"</button>"+
   '<button class="btn ghost" data-act="water-set" data-v="0">'+t("আজকের হিসাব মুছুন","Reset today")+"</button></div>":"")+
   "</div>";
+ h+=waterSettingsHtml();
  h+='<div class="card"><h2>'+icon("chart",24)+t("গত 7 দিনের পানি","Water, last 7 days")+"</h2>"+
   '<p class="sub">'+t("এ মাসে লক্ষ্য পূরণ হয়েছে ","Target reached on ")+"<b>"+bnNum(metDays)+" "+t("দিন","day(s)")+"</b>"+t("।"," this month.")+"</p>"+
   rows.map(r=>'<div class="water-history-row"><b>'+esc(r.label)+'</b><span class="water-bar"><i style="width:'+Math.min(100,Math.round(r.v/Math.max(1,target)*100))+'%"></i></span><span><b>'+bnNum(r.v)+"</b> / "+bnNum(target)+" "+t("গ্লাস","glasses")+"</span></div>").join("")+
@@ -7842,6 +8114,9 @@ const NEEDS=[
  ["heart","heart","হার্টের রোগ","Heart disease",
   "ডুবো তেলে ভাজা বাদ, চর্বি ও লবণ কম, ফাইবার বেশি ধরা হয়েছে। বুকে ব্যথা বা শ্বাসকষ্ট হলে খাবারের হিসাব নয়, সাথে সাথে ডাক্তার দেখান।",
   "No deep-fried food, less fat and salt, more fibre. Chest pain or breathlessness needs a doctor at once, not a meal plan."],
+  ["gastric","heart","গ্যাস্ট্রিক / অ্যাসিডিটি","Gastric / acidity",
+  "ভাজাপোড়া, অতিরিক্ত মশলা-ঝাল, টক-আচার, কোমল পানীয়, বেশি চা-কফি আর ভারী বিরিয়ানি-পোলাও-খিচুড়ি-পরোটা প্ল্যানে দেওয়া হয় না। পাতলা মাছের ঝোল, লাউ-পেঁপে-চালকুমড়া-ঝিঙা-চিচিঙ্গা-মিষ্টি কুমড়া-ঢেঁড়স, পাতলা ডাল, পাকা পেঁপে-কলা আর সহ্য হলে টক দই রাখুন। একবারে বেশি না খেয়ে অল্প অল্প করে কয়েক বেলা খান, রাতে ঘুমের 2-3 ঘণ্টা আগে খাওয়া শেষ করুন। এটি সাধারণ পরামর্শ, গ্যাস্ট্রিকের চিকিৎসা নয়; ব্যথা, বমি, কালো পায়খানা বা ওজন কমলে ডাক্তার দেখান।",
+  "Deep-fried food, excess spice/chilli, sour/pickle, soda, excess tea/coffee and heavy biryani-polao-khichuri-paratha stay out of the plan. Prefer light fish jhol, lau, green papaya, chalkumra, jhinga, chichinga, pumpkin, dheros, thin dal, ripe papaya, banana and tok doi if tolerated. Eat small amounts more often instead of one heavy meal, and finish dinner 2-3 hours before bed. General guidance only, not a gastric cure; pain, vomiting, black stool or weight loss needs a doctor."],
  ["thyroid-hyper","warn","হাইপার থাইরয়েড","Hyperthyroid",
   "শক্তি ও প্রোটিন একটু বেশি ধরা হয়েছে, কারণ শরীর দ্রুত শক্তি খরচ করে। ওজন হঠাৎ কমলে বা বুক ধড়ফড় করলে ডাক্তার দেখান; ওষুধের সিদ্ধান্ত ডাক্তারের।",
   "Energy and protein are set a little higher, as the body burns energy faster. Sudden weight loss or palpitations need a doctor; medicine decisions are theirs."],
@@ -7878,18 +8153,46 @@ function needsRecipeScore(r){if(!r||r.empty)return 0;
  const proteinPerMeal=n.protein/mult,fibrePerMeal=n.fibre/mult,calciumPerMeal=n.calcium/mult;
  sc+=Math.min(2.5,proteinPerMeal/18)+Math.min(1.5,fibrePerMeal/6)+Math.min(3,calciumPerMeal/120);
  if(ids.some(id=>["milk","doi","mola","puti","kachki","greens","palong","datashak","til"].includes(id)))sc+=1.5;
- if(goals.has("muscle")||goals.has("athlete")||anyNeed("gym")||anyNeed("muscle")||anyNeed("athlete"))
-  sc+=Math.min(4,proteinCount*1.5)+Math.min(3,proteinPerMeal/10);
- if(goals.has("weightgain"))sc+=Math.min(2,n.kcal/mult/450);
+ if(goals.has("muscle")||goals.has("athlete")||anyNeed("gym")||anyNeed("muscle")||anyNeed("athlete")){
+  // Protein must actually reach the target, distributed at every meal
+  // including the evening snack (egg/milk/doi/chhana/chola/soybean/
+  // peanut/chicken/fish), never a fried or empty snack.
+  sc+=Math.min(4,proteinCount*1.5)+Math.min(6,proteinPerMeal/6);
+  if(r.slot==="snack")sc+=proteinPerMeal>=12?4:proteinPerMeal>=8?2:proteinPerMeal<5?-4:0;
+  if(r.slot==="breakfast")sc+=proteinPerMeal>=15?2:proteinPerMeal<8?-2:0;
+  if(isDeepFried(r))sc-=8;
+ }
+ if(goals.has("weightgain")){
+  // Healthy calorie-dense food, not sweets and frying alone.
+  sc+=Math.min(2.5,n.kcal/mult/400)+Math.min(3,proteinPerMeal/10);
+  if(ids.some(id=>["milk","doi","chhana","banana","peanut","egg","khejur","almond","cashew"].includes(id)))sc+=2;
+  if(ids.includes("sugar")&&proteinPerMeal<8)sc-=3;
+  if(isDeepFried(r))sc-=8;
+ }
  if(goals.has("fatloss")||anyNeed("fatloss")){
-  if(ids.some(id=>["greens","palong","shosha"].includes(id)))sc+=2;
-  sc+=Math.min(2,fibrePerMeal/5);
-  if(ids.includes("sugar"))sc-=3;
-  if(/pakora|beguni|peyaju|chop|singara|samosa/.test(r.id))sc-=3;
+  // Protein at every meal, half plate vegetables, moderate rice,
+  // no fried or sugary food.
+  if(ids.some(id=>["greens","palong","patshak","puishak","kolmi","datashak","shosha","lau","pepe","chalkumra","jhinga","chichinga","dheros","pumpkin","fulkopi","badhakopi"].includes(id)))sc+=2.5;
+  sc+=Math.min(2,fibrePerMeal/5)+Math.min(4,proteinPerMeal/8);
+  if(r.slot==="snack")sc+=proteinPerMeal>=10?3:proteinPerMeal<5?-3:0;
+  if(ids.includes("sugar")||ids.includes("honey"))sc-=4;
+  if(isDeepFried(r))sc-=8;
+  const riceG=(r.ingredients.find(i=>i.food==="rice")||{}).gramsPerPerson||0;
+  if(riceG>85)sc-=2;
+  if(n.kcal/mult>700)sc-=2;
+ }
+ if(anyNeed("gastric")){
+  if(ids.some(id=>["lau","pepe","chalkumra","jhinga","chichinga","dhundul","pumpkin","dheros","masoor","mug","paka-pepe","banana","doi"].includes(id)))sc+=3;
+  if(/ঝোল|jhol|সেদ্ধ|boiled/i.test(r.bn+" "+r.en))sc+=2;
+  if(/ভাজি|bhaji/i.test(r.bn+" "+r.en))sc-=1;
  }
  if(goals.has("aging")||cats.has("older")||anyNeed("elderly")){
-  if(ids.some(id=>["masoor","doi","milk","egg","mola","puti"].includes(id)))sc+=2;
+  if(ids.some(id=>["masoor","doi","milk","egg","mola","puti","chhana"].includes(id)))sc+=2;
+  sc+=Math.min(3,proteinPerMeal/10);
   if(/pakora|beguni|peyaju|chop/.test(r.id))sc-=2;
+ }
+ if(goals.has("maintenance")||goals.has("growth")){
+  sc+=Math.min(2,proteinPerMeal/14)+Math.min(1.5,fibrePerMeal/6);
  }
  if(cats.has("child")||cats.has("adolescent")||anyNeed("childgrowth")){
   if(ids.some(id=>["milk","egg","banana","peyara","doi","mola"].includes(id)))sc+=2;
@@ -7961,7 +8264,7 @@ function dailyScoreCalc(date){
  Object.entries(S.mealLog||{}).forEach(([k,v])=>{if(!k.startsWith(date+":"))return;answered++;
   mealPts+=v.status==="eaten-suggested"?1:v.status==="planned"?0.7:v.status==="eaten-other"?0.5:0.1});
  const meal=Math.min(35,35*mealPts/Math.max(1,defs.length));
- const waterTarget=isSolo()&&selfMember()?memberTargets(selfMember()).waterGlasses:8;
+ const waterTarget=waterTargetGlasses();
  const glasses=Math.min(14,+(S.water||{})[date]||0);
  const water=Math.min(20,20*glasses/Math.max(1,waterTarget));
  const cooked=Object.keys(S.cooked||{}).some(k=>k.startsWith(date))||(S.history||[]).some(x=>x.date===date);
@@ -8326,13 +8629,13 @@ function feedbackRowHtml(r){if(!r||r.empty)return"";const cur=(S.feedback||{})[r
  return '<div class="mt"><b>'+t("এই খাবার কেমন লাগল?","How was this meal?")+'</b><div class="feedback-row">'+
  opts.map(([v,l])=>'<button type="button" class="btn '+(cur===v?"":"secondary")+' small" data-act="meal-feedback" data-v="'+r.id+"|"+v+'" aria-pressed="'+(cur===v)+'">'+l+"</button>").join("")+"</div></div>"}
 function waterHtml(){const today=todayStr();const target=waterTargetGlasses();const n=Math.min(14,+(S.water||{})[today]||0);
- return '<div class="card"><h2>'+icon("water",24)+t("আজকের পানি","Water today")+'</h2><p class="sub">'+t("লক্ষ্য 6-8 গ্লাস। অসুস্থতায় ডাক্তারের নির্দেশ মানুন।","Target 6-8 glasses. Follow medical advice if unwell.")+'</p><div class="water-glasses" role="group" aria-label="'+t("পানির গ্লাস","Water glasses")+'">'+
+ return '<div class="card"><h2>'+icon("water",24)+t("আজকের পানি","Water today")+'</h2><p class="sub">'+t("আপনার লক্ষ্য ","Your target ")+"<b>"+waterGoalText()+"</b>"+t("। অসুস্থতায় ডাক্তারের নির্দেশ মানুন।",". Follow medical advice if unwell.")+'</p><div class="water-glasses" role="group" aria-label="'+t("পানির গ্লাস","Water glasses")+'">'+
  Array.from({length:target},(_,i)=>waterGlassBtn(i,n,24)).join("")+
  '</div><p><b>'+bnNum(n)+" / "+bnNum(target)+" "+t("গ্লাস","glasses")+'</b> <button class="btn ghost" data-act="water-set" data-v="0">'+t("আজকের হিসাব মুছুন","Reset today")+"</button></p></div>"}
 function expirySuggestionsHtml(){const soon=S.pantry.filter(x=>x.expiry&&x.expiry<=new Date(Date.now()+3*86400000).toISOString().slice(0,10));
  if(!soon.length)return"";
  const ids=new Set(soon.map(x=>x.foodId));
- ensureLibrary();const recs=ALL_RECIPES.filter(r=>r.slot!=="side"&&recipeAllowedFamily(r)&&r.ingredients.some(i=>ids.has(i.food))).sort((a,b)=>recipePrefScore(b)-recipePrefScore(a)).slice(0,3);
+ ensureLibrary();const recs=ALL_RECIPES.filter(r=>r.slot!=="side"&&recipeSuggestible(r)&&r.ingredients.some(i=>ids.has(i.food))).sort((a,b)=>recipePrefScore(b)-recipePrefScore(a)).slice(0,3);
  return '<div class="card"><h2>'+icon("warn",24)+t("মেয়াদের আগে ব্যবহার","Use before expiry")+'</h2><p class="sub">'+soon.map(x=>esc(pantryItemName(x))+" ("+esc(x.expiry)+")").join(" · ")+"</p>"+
  (recs.length?recs.map(r=>recipeCard(r,{setToday:true})).join(""):'<p class="sub">'+t("নিরাপদ রেসিপি মেলেনি।","No safe recipe matches.")+"</p>")+"</div>"}
 function preferencesHtml(){const pf=prefs();
@@ -8622,8 +8925,8 @@ function homeInfoGridHtml(){
  const sc=dedicationScore(),td=todayScore();
  return '<div class="home-info-card water-home"><div class="water-home-head">'+
   '<span class="home-info-ic">'+icon("water",18)+'</span><b>'+t("আজকের পানি","Water today")+"</b>"+
-  '<span class="water-home-count">'+bnNum(n)+" / "+bnNum(target)+" "+t("গ্লাস","glasses")+"</span>"+
-  '<button type="button" class="water-home-log" data-act="home-page" data-v="home-water">'+t("হিসাব দেখুন","See log")+"</button></div>"+
+  '<span class="water-home-count">'+bnNum(n)+" / "+bnNum(target)+" "+t("গ্লাস","glasses")+" · "+bnNum(waterGoal().litres)+" "+t("লিটার","L")+"</span>"+
+  '<button type="button" class="water-home-log" data-act="home-page" data-v="home-water">'+t("settings","Settings")+"</button></div>"+
   '<div class="water-glasses-row" role="group" aria-label="'+t("পানির গ্লাস","Water glasses")+'" style="grid-template-columns:repeat('+target+',1fr)">'+
   Array.from({length:target},(_,i)=>waterGlassBtn(i,n,22)).join("")+"</div>"+
   (n<14?'<button type="button" class="btn water-more-btn" data-act="water-set" data-v="'+(n+1)+'">'+icon("plus",19)+t("আরেক গ্লাস খেয়েছি","I drank another glass")+"</button>":"")+
@@ -9394,6 +9697,8 @@ const GENERAL_TIPS=[
 ["plate","egg","ডিম সস্তা প্রোটিন","প্রতিদিন 1টা ডিম বেশিরভাগ মানুষের জন্য ভালো ও সস্তা প্রোটিনের উৎস।","Egg is cheap protein","One egg a day is a good, cheap protein source for most people."],
 ["plate","salt","লবণ দিনে 5 গ্রামের কম","দিনে 1 চা চামচের কম লবণ। রান্নায় লবণ কম দিয়ে টেবিলে বাড়তি লবণ নেবেন না।","Salt under 5g a day","Less than 1 teaspoon of salt a day. Use less in cooking and do not add extra at the table."],
 ["plate","sugar","চিনি যত কম তত ভালো","চায়ে চিনি অর্ধেক করুন, কোমল পানীয় ও মিষ্টি মাঝে মাঝে খান, প্রতিদিন নয়।","Less sugar is better","Halve the sugar in tea; keep soft drinks and sweets occasional, not daily."],
+["plate","heart","গ্যাস্ট্রিক থাকলে হালকা খাবার","ভাজাপোড়া, অতিরিক্ত মশলা-ঝাল, টক-আচার আর ভারী বিরিয়ানি-পোলাও-পরোটা কমান। পাতলা মাছের ঝোল, লাউ-পেঁপে-চালকুমড়া-ঝিঙা, পাতলা ডাল, পাকা পেঁপে-কলা ভালো। অল্প অল্প করে কয়েক বেলা খান।","Gastric: keep food light","Cut deep-fried food, excess spice/chilli, sour/pickle and heavy biryani-polao-paratha. Light fish jhol, lau, pepe, chalkumra, jhinga, thin dal, ripe papaya and banana suit better. Eat small amounts more often."],
+["plate","muscle","পেশি গঠনে বিকালের নাস্তায় প্রোটিন","বিকালে ভাজাপোড়া খেলে চর্বি জমে, পেশি হয় না। ডিম সেদ্ধ, দুধ, টক দই, ছানা, ছোলা বা সয়াবিন মাখা খান, প্রতিবেলায় প্রোটিন ভাগ করে নিন।","Muscle: protein at the evening snack","A fried evening snack adds fat, not muscle. Eat boiled egg, milk, tok doi, chhana, chola or soybean makha, and spread protein over every meal."],
 ["plate","oil","তেল মেপে ব্যবহার করুন","জনপ্রতি দিনে প্রায় 3 চা চামচ তেলই যথেষ্ট। ভাজাভুজির বদলে ঝোল, ভাপা ও সেদ্ধ বাড়ান।","Measure your oil","About 3 teaspoons of oil per person a day is enough. Prefer curry, steamed and boiled over deep-fried."],
 ["budget","budget","সিজনের সবজি কিনুন","শীতে ফুলকপি-বাঁধাকপি-শিম, গ্রীষ্মে ধুন্দল-ঝিঙ্গা, সিজনের সবজি সস্তা ও পুষ্টিকর।","Buy seasonal vegetables","Cauliflower-cabbage-shim in winter, dhundul-jhinga in summer, seasonal veg is cheaper and nutritious."],
 ["budget","basket","তালিকা করে বাজারে যান","তালিকা ছাড়া বাজারে গেলে অপ্রয়োজনীয় খরচ বাড়ে। অ্যাপের বাজার তালিকা কপি করে নিয়ে যান।","Shop with a list","Shopping without a list raises needless spending. Copy the app's bazaar list before you go."],
@@ -9422,6 +9727,12 @@ function memberTips(m){
  const tg=memberTargets(m);const out=[];
  const add=(icon,title,body)=>out.push({icon,title,body});
  const cond=m.conditions||[];
+ let proteinLine="";
+ try{const mine=planNutrition(7).perMember.find(x=>x.member&&x.member.id===m.id);
+  if(mine)proteinLine=t(" প্ল্যানে এখন দিনে প্রায় "," Plan now gives about ")+bnNum(Math.round(mine.planned.protein))+"g ("+bnNum(mine.pcts.protein)+"%)"+
+   (mine.pcts.protein>=95?t(", প্রোটিন লক্ষ্য পূরণ হচ্ছে।",", the protein target is met.")
+    :t(", লক্ষ্যের চেয়ে কম। বিকালের নাস্তায় ডিম/দুধ/দই/ছানা/ছোলা/সয়াবিন রাখুন, ভাজাপোড়া নয়; বাজেট বাড়ালে হিসাব বদলে দেখুন।",
+       ", below target. Keep egg/milk/doi/chhana/chola/soybean at the evening snack, never fried food; try a higher budget to see the change."))}catch(e){}
  if(m.gender==="female"&&m.pregnancy&&m.pregnancy!=="none"){
   add("heart",t("গর্ভাবস্থায় বাড়তি পুষ্টি","Extra nutrition in pregnancy"),
    t("প্রতিদিন ডিম, দুধ ও শাক রাখুন; আয়রনের লক্ষ্য ","Keep egg, milk and greens daily; iron target ")+bnNum(tg.iron)+t("mg। কলিজা ও কাঁচা পেঁপে এড়িয়ে চলুন, ওজন কমানোর চেষ্টা করবেন না।","mg. Avoid liver and raw papaya, and do not try to lose weight."));
@@ -9437,6 +9748,9 @@ function memberTips(m){
   t("দিনে লবণ সর্বোচ্চ ","Salt at most ")+bnNum(tg.saltMaxG)+t(" গ্রাম। আচার, শুঁটকি ও প্রক্রিয়াজাত খাবার কম খান; কলা-শাকের পটাশিয়াম উপকারী।","g a day. Eat less pickle, dried fish and processed food; potassium from banana and greens helps."));
  if(cond.includes("kidney"))add("warn",t("কিডনি: প্রোটিন সীমিত","Kidney: limited protein"),
   t("প্রোটিনের লক্ষ্য সীমিত রাখা হয়েছে (","Protein target is capped (")+bnNum(tg.protein)+t("g)। পটাশিয়াম বেশি খাবারে সতর্ক থাকুন ও চিকিৎসকের পরামর্শ মেনে চলুন।","g). Be careful with high-potassium foods and follow your doctor."));
+ if(cond.includes("gastric")||(m.needs||[]).includes("gastric"))add("heart",t("গ্যাস্ট্রিক: হালকা খাবার, অল্প অল্প করে","Gastric: light food, small and often"),
+  t("ভাজাপোড়া, অতিরিক্ত মশলা-ঝাল, টক-আচার, কোমল পানীয়, বেশি চা-কফি আর বিরিয়ানি-পোলাও-খিচুড়ি-পরোটা-সিঙ্গারা-চপ বাদ রাখা হয়েছে। পাতলা মাছের ঝোল, লাউ-পেঁপে-চালকুমড়া-ঝিঙা-চিচিঙ্গা-মিষ্টি কুমড়া-ঢেঁড়স, পাতলা ডাল, পাকা পেঁপে-কলা আর সহ্য হলে টক দই খান। একবারে পেট ভরে না খেয়ে অল্প অল্প করে কয়েক বেলা খান, রাতে ঘুমের 2-3 ঘণ্টা আগে শেষ করুন। এটি সাধারণ পরামর্শ, চিকিৎসা নয়; ব্যথা, বমি, কালো পায়খানা বা ওজন কমলে ডাক্তার দেখান।",
+    "Deep-fried food, excess spice/chilli, sour/pickle, soda, excess tea/coffee and biryani-polao-khichuri-paratha-singara-chop are kept out. Eat light fish jhol, lau, pepe, chalkumra, jhinga, chichinga, pumpkin, dheros, thin dal, ripe papaya, banana and tok doi if tolerated. Eat small amounts more often instead of one heavy meal, finishing dinner 2-3 hours before bed. General guidance, not a cure; pain, vomiting, black stool or weight loss needs a doctor."));
  if(cond.includes("anemia"))add("leaf",t("রক্তশূন্যতা: আয়রন + ভিটামিন C","Anemia: iron + vitamin C"),
   t("শাক, ছোট মাছ, ডিম ও ডাল বেশি খান; সাথে লেবু/পেয়ারা খেলে আয়রন ভালো শোষিত হয়। চা খাবারের সাথে খাবেন না।","Eat more greens, small fish, egg and dal; lemon/guava alongside helps iron absorb. Do not drink tea with meals."));
  if(m.age<2)add("baby",t("2 বছরের নিচে","Under 2 years"),
@@ -9459,16 +9773,16 @@ function memberTips(m){
   else add("scale",t("BMI "+fmt1(tg.bmi)+", ওজন বেশি","BMI "+fmt1(tg.bmi)+", obese range"),
    t("ধীরে ধীরে ওজন কমান: ভাত কম, প্রোটিন ও শাক বেশি, প্রতিদিন হাঁটা। চিকিৎসকের পরামর্শ নেওয়া ভালো।","Lose weight gradually: less rice, more protein and greens, walk daily. A doctor's advice is worthwhile."))}
  if((m.goal==="strength"||memberGoal(m)==="muscle")&&m.age>=15)add("muscle",t("শক্তি ও পেশির জন্য প্রোটিন","Protein for strength and muscle"),
-  t("দিনে প্রোটিন লক্ষ্য ","Daily protein target ")+bnNum(tg.protein)+t("g, প্রতিবেলায় ডিম/মাছ/মুরগি/ডাল রাখুন, ওয়ার্কআউটের পর প্রোটিন খান, ঘুম 7-9 ঘণ্টা।","g, protein at every meal, eat protein after workouts, sleep 7-9 hours."));
+  t("দিনে প্রোটিন লক্ষ্য ","Daily protein target ")+bnNum(tg.protein)+t("g (ওজন প্রতি কেজিতে প্রায় ","g (about ")+bnNum(tg.proteinPerKg)+t("g), প্রতিবেলায়, বিকালের নাস্তাসহ, ডিম/দুধ/দই/ছানা/ছোলা/সয়াবিন/মুরগি/মাছ রাখুন, ভাজাপোড়া নাস্তা নয়। ওয়ার্কআউটের পর প্রোটিন খান, ঘুম 7-9 ঘণ্টা।","g per kg), protein at every meal including the evening snack: egg, milk, doi, chhana, chola, soybean, chicken or fish, never a fried snack. Eat protein after workouts, sleep 7-9 hours.")+proteinLine);
  if(m.goal==="fatloss"&&m.age>=18&&!(m.pregnancy!=="none"||m.breastfeeding))add("target",t("চর্বি কমাতে","For fat loss"),
-  t("প্রোটিন বেশি রাখলে ক্ষুধা কম লাগে। প্লেটের অর্ধেক শাক-সবজি, ভাত এক-চতুর্থাংশ। না খেয়ে থাকবেন না।","More protein keeps hunger down. Half the plate greens, a quarter rice. Do not starve."));
+  t("প্রতিবেলায় প্রোটিন রাখলে ক্ষুধা কম লাগে, পেশিও বাঁচে। প্লেটের অর্ধেক শাক-সবজি, ভাত পরিমিত, ভাজাপোড়া ও মিষ্টি নাস্তা বাদ। না খেয়ে থাকবেন না।","Protein at every meal keeps hunger down and protects muscle. Half the plate vegetables, moderate rice, no fried or sugary snacks. Do not starve.")+proteinLine);
  if(memberGoal(m)==="athlete")add("run",t("খেলাধুলা ও ট্রেনিং","Sport and training"),
   t("ট্রেনিংয়ের আগে কার্বোহাইড্রেট, পরে প্রোটিন খান। দিনে প্রোটিন লক্ষ্য ","Carbohydrate before training, protein after. Daily protein target ")+bnNum(tg.protein)+
-  t("g। পানি ও লবণ ঠিকমতো নিন, ঘুম 7-9 ঘণ্টা।","g. Keep water and salt up, sleep 7-9 hours."));
+  t("g। পানি ও লবণ ঠিকমতো নিন, ঘুম 7-9 ঘণ্টা।","g. Keep water and salt up, sleep 7-9 hours.")+proteinLine);
  if(memberGoal(m)==="aging")add("heart",t("সুস্থ বয়সের জন্য","For healthy aging"),
   t("প্রতিবেলায় প্রোটিন রাখুন যাতে পেশি না কমে। ক্যালসিয়াম ও ভিটামিন D-এর জন্য ছোট মাছ, দুধ ও রোদ দরকার।","Protein at every meal protects muscle. Small fish, milk and sunlight support calcium and vitamin D."));
  if(m.goal==="weightgain"&&m.age>=15)add("flame",t("ওজন বাড়াতে","For weight gain"),
-  t("প্রতিবেলায় একটু বেশি খান; দুধ, কলা, বাদাম ও ডিম যোগ করুন। শুধু মিষ্টি-ভাজা দিয়ে ওজন বাড়াবেন না।","Eat a little more at each meal; add milk, banana, nuts and egg. Do not gain on sweets and fried food alone."));
+  t("প্রতিবেলায় একটু বেশি খান; দুধ, দই, ছানা, কলা, বাদাম, ডিম ও খেজুরের মতো পুষ্টিকর ক্যালোরি যোগ করুন। শুধু মিষ্টি-ভাজা দিয়ে ওজন বাড়াবেন না, তাতে চর্বিই জমবে।","Eat a little more at each meal; add healthy calorie-dense food: milk, doi, chhana, banana, nuts, egg, dates. Do not gain on sweets and fried food alone, that only adds fat.")+proteinLine);
  if(m.activity==="low"&&m.age>=15)add("sit",t("কম সক্রিয়, নড়াচড়া বাড়ান","Low activity, move more"),
   t("প্রতিদিন 30 মিনিট দ্রুত হাঁটা দিয়ে শুরু করুন, সিঁড়ি ব্যবহার করুন, বসে থাকার মাঝে উঠে হাঁটুন।","Start with 30 minutes of brisk walking, take stairs, and get up between long sitting."));
  if(m.activity==="high"&&m.age>=15)add("run",t("বেশি সক্রিয়, শক্তি ও পানি","High activity, energy and water"),
@@ -9948,7 +10262,7 @@ const actions={
    const id=parts[1];const on=m.needs.includes(id);
    m.needs=on?m.needs.filter(x=>x!==id):[...m.needs,id];
    // Keep health conditions in sync for diabetes/hypertension/kidney/anemia.
-   if(["diabetes","hypertension","kidney","anemia","cholesterol","heart","thyroid-hyper","thyroid-hypo","pcos","pcod"].includes(id)){
+   if(["diabetes","hypertension","kidney","anemia","cholesterol","heart","gastric","thyroid-hyper","thyroid-hypo","pcos","pcod"].includes(id)){
      if(!Array.isArray(m.conditions))m.conditions=[];
      m.conditions=on?m.conditions.filter(x=>x!==id):[...new Set([...m.conditions,id])]}
    planCache={key:"",days:null};planPoolCache.clear();
@@ -9973,10 +10287,13 @@ const actions={
  "open-plan":()=>{overlay="plan";render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
  "home-page":v=>{overlay=v;render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
  "open-notifications":()=>{overlay="notifications";render();const ov=$("#overlay");if(ov)ov.scrollTop=0},
- "notif-toggle":v=>{S.notif=S.notif||{};S.notif[v]=!S.notif[v];save();render();
+ "notif-toggle":v=>{S.notif=S.notif||{};S.notif[v]=!notifPrefs()[v];save();render();
   toast(S.notif[v]?t("চালু করা হয়েছে","Turned on"):t("বন্ধ করা হয়েছে","Turned off"))},
- "notif-meal-mins":v=>{S.notif.mealMins=+v;save();render()},
- "notif-water-mins":v=>{S.notif.waterMins=+v;save();render()},
+ "notif-prep-mins":v=>{S.notif=S.notif||{};S.notif.prepMins=+v;save();render();
+  toast(t("রান্নার ","Cooking prep reminder ")+bnNum((+v)/60)+t(" ঘণ্টা আগে মনে করানো হবে"," hour(s) before"))},
+ "water-pref":v=>{const[key,val]=String(v).split(":");S.waterPrefs=S.waterPrefs||{};
+  S.waterPrefs[key]=key==="glassMl"?+val:val;save();render();
+  toast(t("পানির লক্ষ্য: ","Water goal: ")+waterGoalText())},
  "notif-permission":async()=>{if(!("Notification" in window)){toast(t("এই ব্রাউজারে Notification নেই। Chrome-এ সাইট খুলে Allow করুন।","No notifications in this browser. Open the site in Chrome and Allow."));return}
   // requestPermission runs inside this tap so Chrome shows its
   // Allow popup; on grant we only sync the push subscription.
@@ -10196,8 +10513,7 @@ const actions={
    if(sheet)sheet.scrollTop=0},
  "fav":v=>{S.favs=S.favs.includes(v)?S.favs.filter(x=>x!==v):[v,...S.favs];save();render()},
  "set-today":v=>{const r=recipeById(v);if(!r)return;
-  if(familyNoFry()&&isDeepFried(r)){toast(t("ডুবো তেলে ভাজা খাবার চর্বি কমানো/কোলেস্টেরল/হার্টের জন্য প্ল্যানে দেওয়া হয় না","Deep-fried food is not put in the plan for fat loss, cholesterol or heart health"));return}
-  if(!recipeAllowedFamily(r)){toast(t("এই রেসিপি অ্যালার্জি/খাদ্যাভ্যাস/স্বাস্থ্য-নিয়মের কারণে আজকের প্ল্যানে বসানো যাবে না","This recipe cannot be set today due to allergy/diet/health rules"));return}
+  if(!recipeSuggestible(r)){toast(t("এই রেসিপি আপনার লক্ষ্য/স্বাস্থ্য-নিয়মের কারণে (ভাজাপোড়া, গ্যাস্ট্রিক, অ্যালার্জি বা খাদ্যাভ্যাস) আজকের প্ল্যানে বসানো যাবে না","This recipe cannot be set today because of your goal/health rules (fried food, gastric, allergy or diet)"));return}
   const w=dislikeWarnings(r);
    if(w.length){toast(t("এই রেসিপিতে ","This recipe contains ")+w.map(x=>x.foods.map(f=>langName(f)).join(", ")).join(", ")+t(" আছে, "+w.map(x=>x.member.name).join(", ")+" অপছন্দ করেন, তাই আজকের প্ল্যানে বসানো যাবে না",", disliked by "+w.map(x=>x.member.name).join(", ")+", so it cannot go in today's plan"));return}if(S.picks.date!==todayStr())S.picks={date:todayStr(),breakfast:"",main:"",snack:""};
    S.picks[r.slot]=v;recordHistory(todayRecipes().filter(x=>!x.empty).map(x=>x.id));save();overlay=null;tab="home";render();scrollTopInstant();toast(t("আজকের রান্নায় বসানো হয়েছে","Set as today's cooking"))},
@@ -10492,9 +10808,9 @@ function pickCraving(mood){ensureLibrary();
  for(const h of S.history)if(h.date>=cutoff)h.ids.forEach(id=>recentIds.add(id));
  todayRecipes().forEach(r=>recentIds.add(r.id));
  const tier=tierOf().id;
- let pool=ALL_RECIPES.filter(r=>r.slot==="main"&&recipeAllowedFamily(r)&&recipeInSeason(r)&&recipeFitsTier(r,tier)&&!recentIds.has(r.id));
+ let pool=ALL_RECIPES.filter(r=>r.slot==="main"&&recipeSuggestible(r)&&recipeInSeason(r)&&recipeFitsTier(r,tier)&&!recentIds.has(r.id));
  if(mood)pool=pool.filter(r=>(r.tags||[]).includes(mood)||recipeCategory(r)===mood);
- if(!pool.length)pool=ALL_RECIPES.filter(r=>r.slot==="main"&&recipeAllowedFamily(r)&&recipeFitsTier(r,tier));
+ if(!pool.length)pool=ALL_RECIPES.filter(r=>r.slot==="main"&&recipeSuggestible(r)&&recipeFitsTier(r,tier));
  cravingResult=pool[Math.floor(Math.random()*pool.length)]||null;
  if(!cravingResult)toast(t("কোনো রেসিপি মেলেনি, সেটিংস বদলান","No recipe matches, please change settings"));
  render();
@@ -10594,6 +10910,9 @@ document.addEventListener("click",e=>{overlayClosing=false;
 const debounceTimers={};
 function debounce(key,fn){clearTimeout(debounceTimers[key]);debounceTimers[key]=setTimeout(fn,250)}
 document.addEventListener("input",e=>{const el=e.target;
+ if(el.matches("[data-water-temp]")){S.waterPrefs=S.waterPrefs||{};
+  S.waterPrefs.temp=el.value===""?null:Math.max(0,Math.min(50,+normalizeDigits(el.value)||0));
+  save();debounce("water-temp",()=>render());return}
  if(el.matches("[data-notif-bind]")){S.notif=S.notif||{};S.notif[el.dataset.notifBind]=el.value;save();return}
  if(el.matches("[data-fasting-time]")){setPath(el.dataset.fastingTime,el.value);
    if(el.dataset.fastingTime.startsWith("mealTimes."))S.fasting.manualOverride=true;save();return}
