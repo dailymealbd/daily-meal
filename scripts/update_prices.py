@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Daily average grocery prices from Shwapno + Prince Bazar -> prices.json.
+"""Daily grocery prices from Shwapno + Meena Bazar + Agora + Prince Bazar -> prices.json.
 Stdlib only. Partial results are fine: missing items keep previous values.
 Prices written are BDT per app unit (kg / litre / piece / 100g for spices)."""
-import json, re, statistics, sys, urllib.parse, urllib.request
+import base64, http.client, json, re, statistics, sys, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -170,6 +170,45 @@ def shwapno(term):
             out.append((name.strip(), float(price.replace(",", ""))))
     return out
 
+def agora(term):
+    # Agora Superstores search API (agorasuperstores.com front end; q is base64).
+    q = urllib.parse.quote(base64.b64encode(term.encode()).decode())
+    data = json.loads(fetch("https://agorasuperstores.com/products/search?q=" + q + "&location=Dhaka"))
+    out = []
+    for p in data.get("payload") or []:
+        if p.get("is_out_of_stock"): continue
+        name = (p.get("detail") or p.get("name") or "").strip()
+        try: price = float(p.get("offerPrice") or p.get("locationPrice") or 0)
+        except Exception: continue
+        if name and price > 0:
+            # Agora loose staples are priced per kg with no weight in the name.
+            if not re.search(r"\d\s*(kg|gm|g|ml|ltr|litre|liter|l|pcs|pc)\b", name.lower()):
+                name += " loose 1kg"
+            out.append((name, price))
+    return out
+
+def meena(term):
+    # Meena Bazar Online search API (meenabazaronline.com front end).
+    payload = json.dumps({"StartSl":1,"NoOfItem":30,"TagName":term,"ThumbSize":"lg",
+                          "SubUnitId":2,"AreaId":1}).encode()
+    req = urllib.request.Request("https://mbonlineapi.com/api/front/search/product",
+        data=payload, headers={**UA, "Content-Type":"application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+    except http.client.IncompleteRead as e:
+        raw = e.partial  # Meena API closes early; partial body is usually whole JSON
+    data = json.loads(raw.decode("utf-8","ignore"))
+    out = []
+    for p in ((data.get("data") or {}).get("product") or []):
+        name = (p.get("ItemDisplayName") or "").strip()
+        try: price = float(p.get("DiscountSalesPrice") or p.get("UnitSalesPrice") or 0)
+        except Exception: continue
+        if name and price > 0:
+            out.append((name, price))
+    return out
+
+
 def main():
     prev = {}
     if OUT.exists():
@@ -178,14 +217,14 @@ def main():
     prices, fresh = dict(prev), 0
     for fid, (term, unit, inc, exc) in ITEMS.items():
         vals = []
-        for src in (shwapno, prince):
+        for src in (shwapno, meena, agora, prince):
             try:
                 v = clean(src(term), inc, exc, unit, fid)
                 if v: vals.append(v)
             except Exception as e:
                 print(fid, src.__name__, "failed:", e, file=sys.stderr)
         if vals:
-            prices[fid] = round(sum(vals) / len(vals), 2)
+            prices[fid] = round(statistics.median(vals), 2)
             fresh += 1
             print(fid, vals, "->", prices[fid])
     if fresh < 5:
@@ -193,7 +232,7 @@ def main():
         return 0
     OUT.write_text(json.dumps({
         "updatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "source": "Shwapno + Prince Bazar average",
+        "source": "Shwapno + Meena Bazar + Agora + Prince Bazar median",
         "prices": prices,
     }, ensure_ascii=False, indent=1) + "\n")
     print("Wrote", OUT, "fresh items:", fresh)
