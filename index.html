@@ -4845,15 +4845,26 @@ function fetchDailyPrices(){
   .catch(()=>{/* offline / downloaded file / no prices.json yet: keep cached or bundled prices */});
  }catch(e){}}
 const priceDateLabel=()=>(remotePrices&&remotePrices.updatedAt)?remotePrices.updatedAt:REF_DATE;
+function priceSourceLinksHtml(){
+ return '<a href="https://shwapno.com" target="_blank" rel="noopener noreferrer">'+t("স্বপ্ন","Shwapno")+'</a>, '+
+  '<a href="https://meenabazaronline.com" target="_blank" rel="noopener noreferrer">'+t("মীনা বাজার","Meena Bazar")+'</a>, '+
+  '<a href="https://agorasuperstores.com" target="_blank" rel="noopener noreferrer">'+t("আগোরা","Agora")+'</a> '+
+  t("ও","and")+' <a href="https://princebazarbd.com" target="_blank" rel="noopener noreferrer">'+t("প্রিন্স বাজার","Prince Bazar")+"</a>"}
+function priceSourceTextHtml(){
+ return t("স্বপ্ন, মীনা বাজার, আগোরা ও প্রিন্স বাজার থেকে প্রতিদিন আপডেট (median)",
+   "Updated daily from Shwapno, Meena Bazar, Agora and Prince Bazar (median)")+
+  " ("+priceSourceLinksHtml()+")"}
 function priceInfoHtml(){
  if(remotePrices)return '<p class="sub">'+icon("market",15)+" "+
   t("দাম আপডেট: ","Prices updated: ")+esc(remotePrices.updatedAt||REF_DATE)+
-  (remotePrices.source?" · "+t("উৎস: ","Source: ")+esc(remotePrices.source):"")+
+  " · "+t("উৎস: ","Source: ")+priceSourceTextHtml()+
   t("। ইন্টারনেট থাকলে প্রতিদিন নিজে থেকে নতুন দাম আসবে। নিজের বসানো দাম থাকলে সেটাই চলবে।",
     ". With internet, fresh prices arrive by themselves every day. A price you entered yourself stays.")+"</p>";
  return '<p class="sub">'+icon("market",15)+" "+
-  t("রেফারেন্স দাম ("+REF_DATE+")। ইন্টারনেট থাকলে প্রতিদিন নিজে থেকে নতুন বাজার দাম আসবে। নিজের বসানো দাম থাকলে সেটাই চলবে।",
-    "Reference prices ("+REF_DATE+"). With internet, fresh market prices arrive by themselves every day. A price you entered yourself stays.")+"</p>"}
+  t("রেফারেন্স দাম ("+REF_DATE+")। ","Reference prices ("+REF_DATE+"). ")+
+  t("উৎস: ","Source: ")+priceSourceTextHtml()+
+  t("। ইন্টারনেট থাকলে প্রতিদিন নিজে থেকে নতুন বাজার দাম আসবে। নিজের বসানো দাম থাকলে সেটাই চলবে।",
+    ". With internet, fresh market prices arrive by themselves every day. A price you entered yourself stays.")+"</p>"}
 loadCachedPrices();
 // Manual price the user typed (storage add/edit, Settings). It becomes the
 // price used everywhere: bazaar list, recipe cost, budget/nutrition cost.
@@ -9676,8 +9687,8 @@ function renderBazaar(section){const schedule=S.shopping==="daily"?t("প্র�
   (FOODS.some(priceMatch)?"":'<p class="sub mt">'+t("এই নামে কিছু মেলেনি।","Nothing matches that name.")+"</p>")+
   '<p class="sub mt" style="font-size:12.5px">'+t("দাম সম্পর্কে: ","About prices: ")+"</p>"+
   priceInfoHtml()+stalePriceHtml()+
-  '<p class="sub" style="font-size:12.5px">'+t("এগুলো গড় বাজার দাম, আপনার এলাকায় কম-বেশি হতে পারে। নিজের দাম সেটিংস → দাম-এ বসালে সেটাই চলবে। আজকের সরকারি বাজার দর: ","These are average market prices; your area may differ. A price you enter in Settings, Prices stays. Today's official rates: ")+
-  '<a href="https://tcb.gov.bd" target="_blank" rel="noopener noreferrer">TCB (tcb.gov.bd)</a></p></div>';
+  '<p class="sub" style="font-size:12.5px">'+t("এগুলো গড় বাজার দাম, আপনার এলাকায় কম-বেশি হতে পারে। নিজের দাম সেটিংস → দাম-এ বসালে সেটাই চলবে। আজকের বাজার দর: ","These are average market prices; your area may differ. A price you enter in Settings, Prices stays. Today's market rates: ")+
+  priceSourceTextHtml()+"</p></div>";
  return section==="spend"?spendHtml:section==="plan"?planHtml:section==="prices"?pricesHtml:listHtml}
 
 // ---- tips: general library + per-member individual advice ----
@@ -9945,7 +9956,7 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
  if(settingsSection==="prices")body=priceInfoHtml()+
   '<p class="sub">'+t("নিজের দাম লিখলে সেটাই চলবে, প্রতিদিনের আপডেটে বদলাবে না। ঘর খালি করলেই আবার প্রতিদিনের দাম চলবে।","A price you type here stays and daily updates will not change it. Clear the box to go back to the daily price.")+"</p>"+
   (S.pricesUpdated?'<p class="sub">'+t("আপনি শেষ নিজের দাম বসিয়েছেন: ","You last entered your own price: ")+esc(S.pricesUpdated)+"</p>":"")+stalePriceHtml()+
-  '<p class="sub mt">'+t("আজকের বাজার দর: ","Today's market rates: ")+'<a href="https://tcb.gov.bd" target="_blank" rel="noopener noreferrer">TCB (tcb.gov.bd)</a></p>'+
+  '<p class="sub mt">'+t("আজকের বাজার দর: ","Today's market rates: ")+priceSourceTextHtml()+"</p>"+
   FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id);if(!foods.length)return "";
    return '<details class="coll"><summary><span style="--cat:'+cat.color+'">'+icon(cat.icon,20)+"</span>"+esc(langName(cat))+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
    foods.map(f=>'<div class="row mt"><div class="grow"><b>'+esc(langName(f))+'</b> '+nutriBtn("food",f.id)+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+'<div class="sub">'+t("প্রতিদিনের দাম ","daily price ")+money(f.refPrice)+"/"+unitLabel(f)+'</div></div><input type="number" min="0" step="any" style="width:120px" data-price="'+f.id+'" value="'+priceOf(f)+'" aria-label="'+escAttr(langName(f))+'"></div>').join("")+"</details>"}).join("")+
