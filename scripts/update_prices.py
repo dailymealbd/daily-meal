@@ -13,6 +13,12 @@ UA = {"User-Agent": "DailyMeal price updater (github.com/dailymealbd/daily-meal)
 # id: (search term, unit, include words, exclude words)
 ITEMS = {
  "rice": ("miniket rice", "kg", ["rice"], ["chinigura","brown","black","flour","roti","paper"]),
+ "rice-miniket": ("miniket rice", "kg", ["miniket","minicate"], ["chinigura","brown","black","flour"]),
+ "rice-nazirshail": ("nazirshail rice", "kg", ["nazir","najir"], ["chinigura","brown","black","flour","katari"]),
+ "rice-28": ("28 rice", "kg", ["28","paijam"], ["chinigura","brown","black","flour"]),
+ "rice-katari": ("katari rice", "kg", ["katari"], ["chinigura","brown","black","flour"]),
+ "rice-lal": ("lal chal", "kg", ["lal","red rice","brown rice"], ["flour"]),
+ "rice-chinigura": ("chinigura rice", "kg", ["chinigura","chini gura"], ["flour"]),
  "atta": ("atta", "kg", ["atta"], ["maida"]),
  "masoor": ("moshur dal", "kg", ["moshur","masoor"], []),
  "mug": ("moog dal", "kg", ["moog","mug"], ["vaza","papar"]),
@@ -93,7 +99,7 @@ GLOBAL_EXCLUDE = ["shampoo","soap","gel","cream","lotion","chips","biscuit","cak
 # Plausible BDT-per-unit bounds. Anything outside is a different product
 # (cosmetics, snacks, small-pack extrapolation) and must never enter the app.
 BOUNDS = {
- "rice":(45,140),"atta":(35,90),"masoor":(90,220),"mug":(90,260),"chola":(70,220),
+ "rice":(45,140),"rice-miniket":(50,130),"rice-nazirshail":(55,150),"rice-28":(40,110),"rice-katari":(70,220),"rice-lal":(60,220),"rice-chinigura":(120,320),"atta":(35,90),"masoor":(90,220),"mug":(90,260),"chola":(70,220),
  "oil":(140,280),"mustard-oil":(220,550),"egg":(8,20),"milk":(70,180),
  "potato":(20,110),"onion":(35,180),"tomato":(30,220),"carrot":(35,200),
  "pumpkin":(25,140),"banana":(5,30),"sugar":(85,170),"salt":(25,80),
@@ -117,6 +123,14 @@ def clean(cands, include, exclude, unit, fid=None):
         # oils only for the two oil items; elsewhere "oil" means cosmetics/fried
         if fid not in ("oil", "mustard-oil") and " oil" in low: continue
         q = qty_in_unit(name, unit)
+        # Most households buy loose rice, not packets: for rice varieties
+        # only loose/bulk/per-kg listings count, priced per kg.
+        if fid and fid.startswith("rice-"):
+            if ("pack" in low or "pkt" in low) and "loose" not in low: continue
+            # explicit pack weight (5kg/10kg) = packet rice, skip; loose
+            # listings carry no weight or say loose/bulk/per kg
+            if q and not any(w in low for w in ("loose","bulk","per kg","/kg")): continue
+            if not q and lo <= price <= hi: q = 1.0
         if not q or not price or price <= 0: continue
         # kg/litre staples: ignore tiny packs whose per-kg extrapolation explodes
         if unit in ("kg", "litre") and q < 0.2: continue
@@ -189,16 +203,20 @@ def agora(term):
 
 def meena(term):
     # Meena Bazar Online search API (meenabazaronline.com front end).
-    payload = json.dumps({"StartSl":1,"NoOfItem":30,"TagName":term,"ThumbSize":"lg",
+    payload = json.dumps({"StartSl":1,"NoOfItem":15,"TagName":term,"ThumbSize":"lg",
                           "SubUnitId":2,"AreaId":1}).encode()
     req = urllib.request.Request("https://mbonlineapi.com/api/front/search/product",
         data=payload, headers={**UA, "Content-Type":"application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            raw = r.read()
-    except http.client.IncompleteRead as e:
-        raw = e.partial  # Meena API closes early; partial body is usually whole JSON
-    data = json.loads(raw.decode("utf-8","ignore"))
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                raw = r.read()
+        except http.client.IncompleteRead as e:
+            raw = e.partial  # Meena API closes early; partial may be whole JSON
+        try:
+            data = json.loads(raw.decode("utf-8","ignore")); break
+        except Exception:
+            if attempt == 5: raise
     out = []
     for p in ((data.get("data") or {}).get("product") or []):
         name = (p.get("ItemDisplayName") or "").strip()
