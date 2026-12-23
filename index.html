@@ -1750,11 +1750,12 @@ try{const _siv=Element.prototype.scrollIntoView;
 // Prices are approximate reference prices (average market rates, not one
 // shop's exact price). Bundled values are the offline fallback dated
 // REF_DATE; on the hosted site a sibling prices.json (updated daily by
-// GitHub Actions from Shwapno + Prince Bazar averages) replaces them on
+// GitHub Actions from Shwapno + Meena Bazar + Agora + Prince Bazar
+// median, loose rice per variety) replaces them on
 // load. A price the user typed themselves always wins over both.
 var REF_DATE = "2026-12-06";
 var FOODS = [
-  { id: "rice", bn: "চাল (মাঝারী)", en: "Rice (medium)", icon: "rice", unit: "kg", refPrice: 58, kcal: 360, protein: 6.8, calcium: 10, iron: 0.8, fibre: 0.6, category: "grain" },
+  { id: "rice", bn: "চাল", en: "Rice", icon: "rice", unit: "kg", refPrice: 66, kcal: 360, protein: 6.8, calcium: 10, iron: 0.8, fibre: 0.6, category: "grain" },
   { id: "atta", bn: "আটা", en: "Atta (wheat flour)", icon: "wheat", unit: "kg", refPrice: 48, kcal: 340, protein: 12, calcium: 34, iron: 3.6, fibre: 10.7, allergen: "wheat", category: "grain" },
   { id: "masoor", bn: "মসুর ডাল", en: "Masoor dal", icon: "dal", unit: "kg", refPrice: 118, kcal: 352, protein: 24.6, calcium: 56, iron: 7.5, fibre: 10.8, category: "pulse" },
   { id: "chola", bn: "ছোলা", en: "Chickpea", icon: "dal", unit: "kg", refPrice: 115, kcal: 364, protein: 19, calcium: 105, iron: 6.2, fibre: 12.2, category: "pulse" },
@@ -1870,15 +1871,18 @@ var EXTRA = [
   ["coffee", "কফি", "Coffee", "cup", "kg", 1600, 2, 0, 0, 0, 0, "other", undefined],
   ["green-tea", "গ্রিন টি", "Green tea", "cup", "kg", 1200, 2, 0, 0, 0, 0, "other", undefined],
   ["whole-atta", "হোল গ্রেইন আটা (লাল আটা)", "Whole-grain atta", "wheat", "kg", 75, 340, 12, 34, 3.6, 12, "grain", undefined, "wheat"],
-  ["lal-chal", "লাল চাল", "Red rice (lal chal)", "rice", "kg", 95, 360, 7.5, 12, 1.2, 3.5, "grain", undefined],
+  ["lal-chal", "লাল চাল (খোলা)", "Red rice, loose (lal chal)", "rice", "kg", 110, 360, 7.5, 12, 1.2, 3.5, "grain", undefined],
   ["oats", "ওটস", "Oats", "wheat", "kg", 450, 389, 16.9, 54, 4.7, 10.6, "grain", undefined],
   ["chia", "চিয়া বীজ", "Chia seeds", "seeds", "kg", 900, 486, 17, 631, 7.7, 34, "other", undefined],
   ["sunflower-seeds", "সূর্যমুখী বীজ", "Sunflower seeds", "seeds", "kg", 600, 584, 21, 78, 5.3, 8.6, "other", undefined],
-  ["miniket", "মিনিকেট চাল", "Miniket rice", "rice", "kg", 80, 360, 6.5, 10, 0.8, 0.6, "grain", undefined],
-  ["nazirshail", "নাজিরশাইল চাল", "Nazirshail rice", "rice", "kg", 95, 360, 7, 11, 0.9, 0.8, "grain", undefined],
+  ["miniket", "মিনিকেট চাল (খোলা)", "Miniket rice (loose)", "rice", "kg", 66, 360, 6.5, 10, 0.8, 0.6, "grain", undefined],
+  ["nazirshail", "নাজিরশাইল চাল (খোলা)", "Nazirshail rice (loose)", "rice", "kg", 83, 360, 7, 11, 0.9, 0.8, "grain", undefined],
   ["siddha-chal", "সিদ্ধ চাল", "Parboiled rice (siddha chal)", "rice", "kg", 65, 360, 7, 12, 1.2, 1.5, "grain", undefined],
   ["atap-chal", "আতপ চাল", "Atap rice (raw milled)", "rice", "kg", 60, 360, 6.8, 10, 0.8, 0.7, "grain", undefined],
   ["brown-rice", "ব্রাউন রাইস", "Brown rice", "rice", "kg", 110, 370, 7.9, 23, 1.5, 3.5, "grain", undefined],
+  ["rice-28", "আটাশ (২৮) চাল (খোলা)", "Atash (BR-28) rice (loose)", "rice", "kg", 56, 360, 6.8, 10, 0.8, 0.6, "grain", undefined],
+  ["rice-katari", "কাটারি চাল (খোলা)", "Katari rice (loose)", "rice", "kg", 110, 360, 7, 11, 0.9, 0.8, "grain", undefined],
+  ["rice-chinigura", "চিনিগুঁড়া চাল (খোলা)", "Chinigura rice (loose)", "rice", "kg", 177, 360, 6.5, 10, 0.8, 0.6, "grain", undefined],
   ["chhana", "ছানা", "Chhana (fresh curd cheese)", "milk", "kg", 450, 265, 18, 208, 0.2, 0, "protein", undefined, "milk"],
   ["chalkumra", "চালকুমড়া", "Ash gourd (chalkumra)", "gourd", "kg", 50, 13, 0.4, 19, 0.4, 2.9, "veg", undefined]
 ];
@@ -1887,6 +1891,36 @@ for (const [id, bn, en, icon, unit, refPrice, kcal, protein, calcium, iron, fibr
 }
 var FOOD_BY_ID = new Map(FOODS.map((f) => [f.id, f]));
 var foodById = (id) => FOOD_BY_ID.get(id) ?? null;
+// Household daily rice is LOOSE (খোলা) rice, and every home eats a
+// different variety at a different per-kg price: there is no single
+// "rice price". The chosen variety (S.riceVariety, default miniket)
+// drives daily-recipe rice name/cost, the bazaar list, home-stock
+// matching and budget maths. Biryani/polao/kacchi always use
+// chinigura, whatever the daily choice. prices.json carries loose
+// per-kg prices under priceId (rice-miniket, rice-nazirshail,
+// rice-28, rice-katari, rice-lal, rice-chinigura); the refPrice on
+// each food is the bundled fallback when the file lacks a variety.
+// approx = supershops do not sell it loose, so the fallback is an
+// estimate (আনুমানিক) until prices.json or the user's own price wins.
+var RICE_VARIETIES = [
+  { id: "miniket", foodId: "miniket", priceId: "rice-miniket", bn: "মিনিকেট", en: "Miniket" },
+  { id: "nazirshail", foodId: "nazirshail", priceId: "rice-nazirshail", bn: "নাজিরশাইল", en: "Nazirshail" },
+  { id: "28", foodId: "rice-28", priceId: "rice-28", bn: "আটাশ (২৮)", en: "Atash (BR-28)", approx: true },
+  { id: "katari", foodId: "rice-katari", priceId: "rice-katari", bn: "কাটারি", en: "Katari", approx: true },
+  { id: "lal", foodId: "lal-chal", priceId: "rice-lal", bn: "লাল চাল", en: "Red rice (lal)", approx: true },
+  { id: "chinigura", foodId: "rice-chinigura", priceId: "rice-chinigura", bn: "চিনিগুঁড়া", en: "Chinigura", special: true }
+];
+var RICE_VARIETY_IDS = RICE_VARIETIES.map((v) => v.id);
+var RICE_FOOD_IDS = RICE_VARIETIES.map((v) => v.foodId);
+function riceVarietyById(id) { return RICE_VARIETIES.find((v) => v.id === id) || RICE_VARIETIES[0]; }
+function riceVarietyByFoodId(foodId) { return RICE_VARIETIES.find((v) => v.foodId === foodId) || null; }
+function chosenRiceVariety() { return riceVarietyById(typeof S !== "undefined" && S ? S.riceVariety : "miniket"); }
+function chosenRiceFoodId() { return chosenRiceVariety().foodId; }
+function isSpecialRiceRecipe(r) {
+  if (!r || r.empty) return false;
+  return /বিরিয়ানি|কাচ্চি|পোলাও|biryani|kacchi|polao|pulao/i.test((r.bn || "") + " " + (r.en || "") + " " + (r.id || ""));
+}
+function riceFoodIdForRecipe(r) { return isSpecialRiceRecipe(r) ? "rice-chinigura" : chosenRiceFoodId(); }
 // Realistic piece weights (grams per piece) and litre densities:
 // oil ~920g/L, milk ~1030g/L (approximations, noted in the bazaar page).
 var PIECE_GRAMS = { egg: 50, banana: 120, lebu: 60, narkel: 400, anaras: 900 };
@@ -1942,6 +1976,7 @@ var FOOD_META = {
   "lal-chal":{edible:.99,yield:2.6}, oats:{edible:1,yield:2.8},
   chia:{edible:1,yield:1}, "sunflower-seeds":{edible:.55,yield:1},
   miniket:{edible:.99,yield:2.6}, nazirshail:{edible:.99,yield:2.6},
+  "rice-28":{edible:.99,yield:2.7}, "rice-katari":{edible:.99,yield:2.6}, "rice-chinigura":{edible:.99,yield:2.5},
   "siddha-chal":{edible:.99,yield:2.7}, "atap-chal":{edible:.99,yield:2.5},
   "brown-rice":{edible:.99,yield:2.4},
   chhana:{edible:1,yield:1}, chalkumra:{edible:.85,yield:.9}
@@ -2224,7 +2259,8 @@ var FOOD_CATEGORY_MAP = {
   beson: "groceries", "whole-atta": "groceries", "lal-chal": "groceries", oats: "groceries",
   chia: "snack", "sunflower-seeds": "snack", miniket: "groceries",
   nazirshail: "groceries", "siddha-chal": "groceries", "atap-chal": "groceries",
-  "brown-rice": "groceries",
+  "brown-rice": "groceries", "rice-28": "groceries", "rice-katari": "groceries",
+  "rice-chinigura": "groceries",
   "pumpkin-seeds": "snack", "mixed-seeds": "snack", tisi: "snack",
   cashew: "snack", almond: "snack", walnut: "snack", pistachio: "snack", kismis: "snack",
   honey: "sweet", "dark-chocolate": "sweet",
@@ -2696,7 +2732,7 @@ function ingredientKind(food){
   if(f.id==="salt")return"salt";
   if(f.id==="sugar")return"sugar";
   if(["milk","doi","chhana"].includes(f.id))return"dairy";
-  if(["rice","lal-chal","miniket","nazirshail","siddha-chal","atap-chal","brown-rice","atta","whole-atta","maida","beson","suji","muri","chira","oats","potato","mishti-alu"].includes(f.id))return"grain";
+  if(["rice","lal-chal","miniket","nazirshail","siddha-chal","atap-chal","brown-rice","rice-28","rice-katari","rice-chinigura","atta","whole-atta","maida","beson","suji","muri","chira","oats","potato","mishti-alu"].includes(f.id))return"grain";
   if(f.id==="honey"||f.id==="dark-chocolate"||f.id==="kismis")return"sugar";
   if(["egg","chicken","chicken-sonali","chicken-desi","beef","mutton","buffalo","kolija","shrimp"].includes(f.id)||f.category==="fish"||f.category==="dal"||f.category==="pulse"||["soybean","peanut","til"].includes(f.id))return"protein";
   if(f.category==="veg"||f.category==="leafy"||f.category==="fruit")return"produce";
@@ -3715,7 +3751,7 @@ function dailyCapGrams(food) {
     chicken: 90,
     "chicken-sonali": 90, "chicken-desi": 90, mutton: 30, buffalo: 30,
     beson: 50, "lal-chal": 240, "whole-atta": 120, oats: 80,
-    chia: 30, "sunflower-seeds": 30, miniket: 240, nazirshail: 240,
+    chia: 30, "sunflower-seeds": 30, miniket: 240, nazirshail: 240, "rice-28": 240, "rice-katari": 240, "rice-chinigura": 240,
     "siddha-chal": 240, "atap-chal": 240, "brown-rice": 240,
     "pumpkin-seeds": 30, "mixed-seeds": 30, tisi: 15, cashew: 30,
     almond: 30, walnut: 30, pistachio: 30, kismis: 40, honey: 20,
@@ -3837,7 +3873,7 @@ var TIER_MIN_FOOD = {
   "pumpkin-seeds": 3, "mixed-seeds": 2, tisi: 2, cashew: 3, almond: 3,
   walnut: 3, pistachio: 3, kismis: 2, honey: 2, "dark-chocolate": 3,
   coffee: 3, "green-tea": 2, "whole-atta": 2, "lal-chal": 2, oats: 2,
-  chia: 3, "sunflower-seeds": 2, miniket: 2, nazirshail: 3, "brown-rice": 2,
+  chia: 3, "sunflower-seeds": 2, miniket: 2, nazirshail: 3, "brown-rice": 2, "rice-28": 1, "rice-katari": 3, "rice-chinigura": 3,
   kolija: 2,
   chhana: 2,
   tilapia: 2,
@@ -3978,7 +4014,7 @@ function requiredFat(r) {
 // inside these caps; the clamp only catches duplicates/outliers.
 var PER_MEAL_CAPS = {
   rice: 100, "lal-chal": 100, miniket: 100, nazirshail: 100, "siddha-chal": 100,
-  "atap-chal": 100, "brown-rice": 100, chia: 30, "sunflower-seeds": 30,
+  "atap-chal": 100, "brown-rice": 100, "rice-28": 100, "rice-katari": 100, "rice-chinigura": 100, chia: 30, "sunflower-seeds": 30,
   atta: 70, "whole-atta": 70, maida: 70, muri: 60, chira: 70, suji: 60, oats: 60,
   beson: 50, "pumpkin-seeds": 30, "mixed-seeds": 30, tisi: 15, cashew: 30,
   almond: 30, walnut: 30, pistachio: 30, kismis: 40, honey: 20,
@@ -4044,11 +4080,16 @@ function perMealCapGrams(food) {
 }
 const effectiveIngredientsCache = new Map();
 function effectiveIngredients(r, oilFoodId) {
-  const cacheKey = r.id + "|" + oilFoodId;
+  const riceId = riceFoodIdForRecipe(r);
+  const cacheKey = r.id + "|" + oilFoodId + "|" + riceId;
   if (effectiveIngredientsCache.has(cacheKey)) return effectiveIngredientsCache.get(cacheKey);
   const req = requiredFat(r);
   const out = [];
   for (const i of r.ingredients) {
+    // Daily rice = the household's chosen loose variety; biryani/
+    // polao/kacchi always cook with chinigura (cost and bazaar too).
+    if (i.food === "rice") { out.push({ ...i, food: riceId }); continue; }
+    if (riceId === "rice-chinigura" && RICE_FOOD_IDS.includes(i.food)) { out.push({ ...i, food: riceId }); continue; }
     if (i.food !== "oil") { out.push(i); continue; }
     if (!req) { out.push({ ...i, food: oilFoodId }); continue; }
     if (req.kind === "mustard") { out.push({ ...i, food: "mustard-oil" }); continue; }
@@ -4122,9 +4163,9 @@ function buildRecipeProcess(r, factor, oilFoodId, opts) {
   const fatTextEn = fatParts.map((x) => `${Math.round(x.ml / 15 * 2) / 2} tbsp ${x.food.en}`).join(" + ");
   const oilMl = Math.round(fatParts.reduce((s, x) => s + x.ml, 0));
   const oilTbsp = Math.round(oilMl / 15 * 2) / 2;
-  const riceG = grams("rice"), attaG = grams("atta") + grams("maida");
+  const riceG = ["rice","miniket","nazirshail","lal-chal","rice-28","rice-katari","rice-chinigura","siddha-chal","atap-chal","brown-rice"].reduce((a,id)=>a+grams(id),0), attaG = grams("atta") + grams("maida");
   const dalG = ["masoor", "mug", "butor", "khesari", "chola", "soybean"].reduce((s, id) => s + grams(id), 0);
-  const mainG = ings.filter((i) => !["rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee", "milk", "doi"].includes(i.food)).reduce((s, i) => s + grams(i.food), 0);
+  const mainG = ings.filter((i) => !["rice", "miniket", "nazirshail", "lal-chal", "rice-28", "rice-katari", "rice-chinigura", "siddha-chal", "atap-chal", "brown-rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee", "milk", "doi"].includes(i.food)).reduce((s, i) => s + grams(i.food), 0);
   const savory = ["fish", "meat", "egg", "veg", "dal", "bharta", "khichuri", "deshi"].includes(cat) || spices.some((x) => ["holud", "morich", "dhonia", "jira"].includes(x.spice));
   const onionGrams = Math.round(grams("onion"));
   const garlicTsp = spiceTsp("rosun-bata");
@@ -4305,7 +4346,7 @@ function buildRecipeProcess(r, factor, oilFoodId, opts) {
       valueEn: `chopped coriander ${tspText(qtr(factor), "en")} · juice of ${Math.max(1, Math.round(factor / 2))} lemon (if available)`
     });
   const steps = [];
-  const mainNames = ings.filter((i) => !["rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee"].includes(i.food)).map((i) => foodById(i.food));
+  const mainNames = ings.filter((i) => !["rice", "miniket", "nazirshail", "lal-chal", "rice-28", "rice-katari", "rice-chinigura", "siddha-chal", "atap-chal", "brown-rice", "atta", "maida", "onion", "salt", "sugar", "oil", "mustard-oil", "olive-oil", "sunflower-oil", "ghee"].includes(i.food)).map((i) => foodById(i.food));
   const mainBn = mainNames.map((f) => f.bn).join(", ") || r.bn;
   const mainEn = mainNames.map((f) => f.en).join(", ") || r.en;
   const isFishMeat = ["fish", "meat"].includes(cat);
@@ -4431,7 +4472,7 @@ function defaultState(){return{
   onboarded:false,mode:"",archivedMembers:[],holderId:"",lang:"bn",theme:"light",themeSet:false,
   account:{name:"",phone:"",email:"",dob:"",zip:"",gender:""},
   loc:{division:"",district:"",area:""},
-  budget:0,bazaarEdits:{},bazaarExtra:[],fridge:true,shopping:"weekly",oil:"soybean",
+  budget:0,bazaarEdits:{},bazaarExtra:[],fridge:true,shopping:"weekly",oil:"soybean",riceVariety:"miniket",
   allergies:[],allergyFoods:[],diet:"all",
   members:[],guests:0,guestDate:"",
   pantry:[],prices:{},favs:[],recent:[],
@@ -4445,6 +4486,12 @@ function mergeState(p){const d=defaultState();const out=Object.assign(d,p||{});
  // Migration: fill new fields from defaults, keep every saved value. A version
  // change must never clear the user's data (same localStorage key forever).
  out.v=3;if(!out.prices||typeof out.prices!=="object")out.prices={};
+ // Daily loose-rice variety: existing users default to miniket with
+ // every saved value kept. A custom price typed for the old generic
+ // "rice" becomes the miniket custom price, so their cost does not
+ // jump and switching variety still reprices from the new variety.
+ if(!RICE_VARIETY_IDS.includes(out.riceVariety))out.riceVariety="miniket";
+ if(out.prices.rice>0){if(!(out.prices["rice-miniket"]>0)&&!(out.prices.miniket>0))out.prices["rice-miniket"]=out.prices.rice;delete out.prices.rice}
  // SOLO vs FAMILY mode: a fresh file has no mode yet (first onboarding
  // screen asks). Existing saved users / old backups default to family
  // mode with every member kept, nothing is lost in the update.
@@ -4544,7 +4591,7 @@ const BN_DIGITS={"0":"০","1":"১","2":"২","3":"৩","4":"৪","5":"৫","6"
 const bnNum=n=>{const str=String(n);return (S.lang==="bn"&&S.numScript!=="en")?str.replace(/[0-9]/g,d=>BN_DIGITS[d]):str};
 const money=n=>"৳"+bnNum(Math.round(n).toLocaleString("en-IN"));
 const fmt1=n=>bnNum(Math.round(n*10)/10);
-const langName=o=>S.lang==="bn"?o.bn:o.en;
+const langName=o=>{if(o&&o.id==="rice"&&o.unit==="kg"){const f=foodById(chosenRiceFoodId());if(f)return S.lang==="bn"?f.bn:f.en}return S.lang==="bn"?o.bn:o.en};
 // SOLO = নিজের ডায়েট (one person: S.members holds only the user, so every
 // quantity/bazaar/tier calculation is automatically for 1 person).
 // FAMILY = পরিবারের জন্য (all members). Switching never deletes anyone:
@@ -4796,8 +4843,18 @@ const recipeSuggestible=r=>recipeAllowedFamily(r)&&
  !(familyProteinGoal()&&sugarySnack(r));
 function dislikeBadgeHtml(r){const w=dislikeWarnings(r);if(!w.length)return "";
  return ' <span class="badge warn-badge">'+icon("warn",13)+" "+esc(w.map(x=>x.member.name+" "+t("অপছন্দ করেন","dislikes")+": "+x.foods.map(f=>langName(f)).join(", ")).join(" · "))+"</span>"}
-const priceOf=f=>{const p=S.prices[f.id];return p>0?p:f.refPrice};
-const ownPrice=id=>S.prices[id]>0?S.prices[id]:null;
+// A variety's price: the user's own price (stored under its
+// prices.json id, e.g. rice-28) always wins, then the daily
+// prices.json loose price applied to refPrice, then the bundled
+// fallback. Generic "rice" prices as the chosen variety.
+const riceOwnPrice=v=>{const p=S.prices[v.priceId]>0?S.prices[v.priceId]:(S.prices[v.foodId]>0?S.prices[v.foodId]:null);return p};
+const ricePriceOf=v=>{const own=riceOwnPrice(v);if(own)return own;const f=foodById(v.foodId);return f?f.refPrice:0};
+const priceOf=f=>{if(!f)return 0;if(f.id==="rice")return ricePriceOf(chosenRiceVariety());
+ const v=riceVarietyByFoodId(f.id);if(v)return ricePriceOf(v);
+ const p=S.prices[f.id];return p>0?p:f.refPrice};
+const ownPrice=id=>{if(id==="rice")return riceOwnPrice(chosenRiceVariety());
+ const v=riceVarietyByFoodId(id);if(v)return riceOwnPrice(v);
+ return S.prices[id]>0?S.prices[id]:null};
 // ---- Daily price auto-update (hosted site) ----
 // Fetches relative prices.json once per load, cache-busted by date:
 //   {updatedAt:"2026-12-17", source:"Shwapno + Prince Bazar average",
@@ -4817,7 +4874,8 @@ for(const f of FOODS)f.bundledRefPrice=f.refPrice;
 function applyRemotePrices(data){
  if(!data||typeof data!=="object"||!data.prices||typeof data.prices!=="object")return false;
  let applied=0;
- for(const f of FOODS){const v=+data.prices[f.id];
+ for(const f of FOODS){const rv=riceVarietyByFoodId(f.id);
+  const v=+(rv&&data.prices[rv.priceId]!=null?data.prices[rv.priceId]:data.prices[f.id]);
   // Sanity band vs bundled price: a wrong-unit scrape (egg per dozen,
   // oil per 5L) must never replace a sane reference price.
   if(isFinite(v)&&v>0&&v>=f.bundledRefPrice/4&&v<=f.bundledRefPrice*4){f.refPrice=v;applied++}}
@@ -4868,7 +4926,8 @@ function priceInfoHtml(){
 loadCachedPrices();
 // Manual price the user typed (storage add/edit, Settings). It becomes the
 // price used everywhere: bazaar list, recipe cost, budget/nutrition cost.
-function setManualPrice(foodId,price){if(price>0){S.prices[foodId]=price;S.pricesUpdated=todayStr()}}
+function setManualPrice(foodId,price){if(price>0){const v=riceVarietyByFoodId(foodId);
+ S.prices[v?v.priceId:foodId]=price;if(v)delete S.prices[v.foodId];S.pricesUpdated=todayStr()}}
 function pantryPriceInfo(foodId){
  if(foodId&&foodId.startsWith("spice:")){const id=foodId.slice(6);const own=ownPrice(foodId);
   return{price:own||Math.round(spicePricePerGram(id)*100*10)/10,own:!!own,unitText:t("প্রতি 100 গ্রাম","per 100g")}}
@@ -4987,7 +5046,7 @@ function buyPack(f){const cat=categoryOfFoodId(f.id);const id=f.id;
   return{min:pc,step:pc}}
  if(f.unit==="litre"){const half=gramsPerUnitFood(f)/2;return{min:half,step:half}}
  if(cat==="fish"||cat==="meat")return{min:500,step:500};
- if(["rice","lal-chal","miniket","nazirshail","siddha-chal","atap-chal","brown-rice"].includes(id))return{min:1000,step:1000};
+ if(["rice","lal-chal","miniket","nazirshail","siddha-chal","atap-chal","brown-rice","rice-28","rice-katari","rice-chinigura"].includes(id))return{min:1000,step:1000};
  if(["masoor","mug","butor","khesari","chola","soybean","atta","whole-atta","maida","suji","sugar","salt","beson"].includes(id))return{min:500,step:500};
  if(id==="muri"||id==="chira"||id==="doi"||id==="khejur"||id==="honey"||id==="oats")return{min:250,step:250};
  if(id==="ghee")return{min:200,step:100};
@@ -5298,9 +5357,9 @@ cr("main3-brown-rice-chicken","main","ব্রাউন রাইস + মু�
 cr("bf3-atap-khichuri","breakfast","আতপ চালের খিচুড়ি + ডিম ভাজি","Atap rice khichuri + fried egg","rice",10,30,{"atap-chal":70,mug:30,egg:50,potato:60,onion:30,oil:9,salt:1},
 ["আতপ চাল আর মুগ ডাল ধুয়ে আলু দিয়ে খিচুড়ি রাঁধুন।","উপরে ডিম ভাজি দিয়ে গরম গরম খান।"],
 ["Cook atap rice and mug dal khichuri with potato.","Top with a fried egg and serve hot."]),
-cr("main3-miniket-polao","main","মিনিকেট চালের পোলাও + ডিমের কোরমা","Miniket polao + egg korma","rice",15,35,{miniket:100,egg:50,doi:40,onion:50,ghee:6,oil:6,salt:1.25},
-["মিনিকেট চাল ধুয়ে ঝরিয়ে ঘি-তেলে পোলাও রাঁধুন।","ডিম সেদ্ধ করে দই-পেঁয়াজের কোরমায় দিন।","পোলাও মাঝে মাঝের খাবার, প্রতিদিন নয়।"],
-["Drain washed miniket rice and cook polao in ghee and oil.","Add boiled eggs to a yogurt-onion korma.","Polao is an occasional dish, not daily."]),
+cr("main3-miniket-polao","main","চিনিগুঁড়া চালের পোলাও + ডিমের কোরমা","Chinigura polao + egg korma","rice",15,35,{miniket:100,egg:50,doi:40,onion:50,ghee:6,oil:6,salt:1.25},
+["চিনিগুঁড়া চাল ধুয়ে ঝরিয়ে ঘি-তেলে পোলাও রাঁধুন।","ডিম সেদ্ধ করে দই-পেঁয়াজের কোরমায় দিন।","পোলাও মাঝে মাঝের খাবার, প্রতিদিন নয়।"],
+["Drain washed chinigura rice and cook polao in ghee and oil.","Add boiled eggs to a yogurt-onion korma.","Polao is an occasional dish, not daily."]),
 cr("sn4-dim-dudh","snack","ডিম সেদ্ধ + দুধ","Boiled egg + milk","egg",5,12,{egg:50,milk:200},
 ["ডিম পানিতে 9 মিনিট সেদ্ধ করে ঠান্ডা পানিতে রেখে খোসা ছাড়ান।","দুধ ফুটিয়ে কুসুম গরম করুন, চিনি ছাড়া।","বিকালের নাস্তায় ডিম আর এক গ্লাস দুধ, পেশি গঠন ও চর্বি কমানো দুটোতেই প্রোটিন মিলবে, ভাজাপোড়া লাগবে না।"],
 ["Boil the egg 9 minutes, cool in water and peel.","Boil the milk and serve warm, without sugar.","Egg plus a glass of milk for the evening snack: protein for muscle building and fat loss, no fried food needed."]),
@@ -5489,7 +5548,7 @@ const hashStr=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 const planPoolCache=new Map();
 function planPool(slot,month,offset){ensureLibrary();const tier=tierOf().id;
- const poolKey=[slot,month,tier,fastingMode(),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,(offset||0)<2,oilFoodId(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.allergyFoods,m.dislikes,m.conditions,m.diabetesType,m.diabetesLevel])),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{}),S.favs.join(",")].join("|");
+ const poolKey=[slot,month,tier,fastingMode(),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,(offset||0)<2,oilFoodId(),chosenRiceFoodId(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.allergyFoods,m.dislikes,m.conditions,m.diabetesType,m.diabetesLevel])),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{}),S.favs.join(",")].join("|");
  if(planPoolCache.has(poolKey))return planPoolCache.get(poolKey);
  const perishable=["fish","chicken","beef","shrimp"];
  const ok=r=>r.slot===slot&&!r.special&&recipeFitsFasting(r,slot)&&recipeSuggestible(r)&&
@@ -5645,7 +5704,7 @@ function specialCardHtml(){
 
 function plan30(){const cheap=todayStr()+"|"+S.budget+"|"+(S.picks&&S.picks.date)+"|"+(S.picks&&S.picks.main);
  if(!planKeyDirty&&planKeyCheap===cheap&&planCache.days)return planCache.days;
- const key=[todayStr(),S.budget,fastingMode(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.allergyFoods,m.dislikes,m.conditions,m.diabetesType,m.diabetesLevel])),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,JSON.stringify(S.picks),JSON.stringify(S.prices),oilFoodId(),JSON.stringify(S.planOverrides||{}),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{})].join("|");
+ const key=[todayStr(),S.budget,fastingMode(),memberSignature(S.members),JSON.stringify(S.members.map(m=>[m.allergies,m.allergyFoods,m.dislikes,m.conditions,m.diabetesType,m.diabetesLevel])),familyAllergies().join(","),familyExcludedFoods().join(","),S.diet,S.fridge,JSON.stringify(S.picks),JSON.stringify(S.prices),oilFoodId(),chosenRiceFoodId(),JSON.stringify(S.planOverrides||{}),JSON.stringify(S.prefs||{}),JSON.stringify(S.feedback||{})].join("|");
  planKeyDirty=false;planKeyCheap=cheap;
  if(planCache.key===key&&planCache.days)return planCache.days;
  const days=[];const recent={breakfast:[],main:[],snack:[]};const lastPrimary={};const recentSides=[];
@@ -6347,7 +6406,20 @@ function stockForItem(item){
     (item.spiceId==="jira"?stockGrams("spice:bhaja-jira")+stockGrams("spice:shahjira"):0);
   const legacy=Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===item.food.id)
     .reduce((a,k)=>a+stockGrams("spice:"+k),0);
+  // Rice stock matches across varieties (and old generic "rice"
+  // stock): the sack at home is the household rice, whatever name
+  // it was added under, so switching variety never orphans stock.
+  // Chinigura is kept separate: it is the special-dish rice.
+  if(item.food.id==="rice-chinigura")return stockGrams("rice-chinigura")+legacy;
+  if(RICE_FOOD_IDS.includes(item.food.id)||item.food.id==="rice")
+    return RICE_FOOD_IDS.filter(id=>id!=="rice-chinigura").reduce((a,id)=>a+stockGrams(id),stockGrams("rice"))+legacy;
   return stockGrams(item.food.id)+legacy;
+}
+function riceStockIdsFor(foodId){
+  if(foodId==="rice-chinigura")return["rice-chinigura"];
+  if(RICE_FOOD_IDS.includes(foodId)||foodId==="rice")
+    return[foodId,...RICE_FOOD_IDS.filter(id=>id!=="rice-chinigura"&&id!==foodId),"rice"];
+  return[foodId];
 }
 function todayAggregate(){
   return aggregateRecipeIngredients(todayRecipesWithSides(),{
@@ -6442,7 +6514,7 @@ pistachio:[28,45,2.2,121,1.16,1],kismis:[79,.5,.4,26,.31,11],honey:[82,0,.2,11,.
 "green-tea":[0,0,0,0,0,0],"whole-atta":[72,1.7,2.9,137,.4,2],"lal-chal":[76,1.8,1.4,43,.3,5],
 oats:[66,6.9,4,177,.43,2],chia:[42,31,4.6,335,.99,16],
 "sunflower-seeds":[20,51,5,325,.9,9],miniket:[79,.6,1.1,23,.2,5],
-nazirshail:[78,.7,1.2,25,.22,5],"siddha-chal":[77,.8,1.4,35,.3,8],
+nazirshail:[78,.7,1.2,25,.22,5],"rice-28":[80,.7,1.1,25,.2,5],"rice-katari":[78,.7,1.2,25,.22,5],"rice-chinigura":[79,.6,1.1,23,.2,5],"siddha-chal":[77,.8,1.4,35,.3,8],
 "atap-chal":[79,.6,1.1,24,.2,5],"brown-rice":[76,2.9,1.5,43,.32,7],
 chhana:[3.4,20.8,.3,12,.04,18],chalkumra:[3,.2,.1,10,.04,2]};
 const EXTRA_NUT_CAT={grain:[75,1.5,1.5,60,.3,5],pulse:[60,3,3,120,.8,15],protein:[0,5,1.5,25,.1,70],
@@ -6451,7 +6523,7 @@ const ANIMAL_IDS=new Set(["egg","milk","doi","chicken","chicken-sonali","chicken
 const HEME_IDS=new Set(["beef","mutton","buffalo","chicken","chicken-sonali","chicken-desi","kolija","mola","tilapia","rui","ilish","pangas","koi","shing","pabda","tengra","puti","kachki","chapila","boal","shrimp"]);
 const SMALL_FISH=new Set(["mola","puti","kachki","tengra","chapila"]);
 const SERVING_G={egg:50,banana:120,lebu:60,anaras:150,narkel:50,milk:200,doi:100,beson:30,"pumpkin-seeds":20,"mixed-seeds":20,tisi:10,cashew:20,almond:20,walnut:20,pistachio:20,kismis:20,honey:10,"dark-chocolate":15,"tea-leaf":3,coffee:5,"green-tea":3,"whole-atta":60,"lal-chal":90,oats:40,chia:15,"sunflower-seeds":20,
-miniket:90,nazirshail:90,"siddha-chal":90,"atap-chal":90,"brown-rice":90,oil:10,"mustard-oil":10,"olive-oil":10,"sunflower-oil":10,ghee:5,salt:1,sugar:10,til:15,peanut:30,spices:5,ada:10,rosun:10,kachamorich:10,dhonepata:20};
+miniket:90,nazirshail:90,"rice-28":90,"rice-katari":90,"rice-chinigura":90,"siddha-chal":90,"atap-chal":90,"brown-rice":90,oil:10,"mustard-oil":10,"olive-oil":10,"sunflower-oil":10,ghee:5,salt:1,sugar:10,til:15,peanut:30,spices:5,ada:10,rosun:10,kachamorich:10,dhonepata:20};
 // Extra nutrients per 100g raw edible food:
 // [satFat g, potassium mg, folate mcg, B1 mg, B2 mg, B12 mcg, vitamin D mcg]
 // Approximate reference values in the range of Bangladesh/INFS/USDA tables.
@@ -6502,7 +6574,7 @@ honey:[0,52,2,0,.04,0,0],"dark-chocolate":[19,715,11,.03,.08,0,0],
 "whole-atta":[.3,363,44,.5,.17,0,0],"lal-chal":[.3,220,20,.2,.06,0,0],
 oats:[1.2,429,56,.76,.14,0,0],chia:[3.3,407,49,.62,.17,0,0],
 "sunflower-seeds":[4.5,645,227,1.5,.24,0,0],miniket:[.1,115,8,.07,.02,0,0],
-nazirshail:[.1,120,9,.08,.02,0,0],"siddha-chal":[.15,150,20,.12,.04,0,0],
+nazirshail:[.1,120,9,.08,.02,0,0],"rice-28":[.1,115,8,.07,.02,0,0],"rice-katari":[.1,120,9,.08,.02,0,0],"rice-chinigura":[.1,115,8,.07,.02,0,0],"siddha-chal":[.15,150,20,.12,.04,0,0],
 "atap-chal":[.1,115,8,.07,.02,0,0],"brown-rice":[.6,223,20,.4,.09,0,0]};
 const EXTRA_NUT2_CAT={
 grain:[.2,250,30,.3,.08,0,0],pulse:[.4,800,450,.6,.2,0,0],protein:[2,300,8,.06,.12,2,3],
@@ -7052,7 +7124,7 @@ function recipeCost(r,optsOrFactor){
   if(typeof optsOrFactor==="number")opts={members:[],guests:optsOrFactor,standard:false};
   else opts=optsOrFactor||{members:S.members,guests:guestsToday()};
   const key=r.id+"|"+(opts.meals==null?mealMult(r):opts.meals)+"|"+
-    memberSignature(opts.members||[])+"|"+(opts.guests||0)+"|"+oilFoodId()+"|"+JSON.stringify(S.prices);
+    memberSignature(opts.members||[])+"|"+(opts.guests||0)+"|"+oilFoodId()+"|"+chosenRiceFoodId()+"|"+JSON.stringify(S.prices);
   if(recipeCostCache.has(key))return recipeCostCache.get(key);
   const items=aggregateRecipeIngredients([r],opts).items;
   const total=items.reduce((sum,item)=>sum+ingredientCost(item,item.needGrams),0);
@@ -7073,7 +7145,7 @@ function targetNutrientsOf(m){
 function planNutrition(daysCount){
   daysCount=daysCount||7;
   const days=plan30().slice(0,daysCount);
-  const key=planCache.key+"|"+daysCount+"|"+memberSignature(S.members)+"|"+oilFoodId()+"|g"+guestsToday();
+  const key=planCache.key+"|"+daysCount+"|"+memberSignature(S.members)+"|"+oilFoodId()+"|"+chosenRiceFoodId()+"|g"+guestsToday();
   if(planNutritionCache.key===key&&planNutritionCache.val)return planNutritionCache.val;
   const members=S.members.length?S.members:[null];
   const perMember=members.map(m=>{
@@ -7283,6 +7355,18 @@ function slideSwitch(kind){const isLang=kind==="lang";
  return '<div class="slide-switch'+(right?" right":"")+'" data-switch="'+kind+'" role="group" aria-label="'+(isLang?t("ভাষা বেছে নিন","Choose language"):t("থিম বেছে নিন","Choose theme"))+'"><span class="knob" aria-hidden="true"></span>'+btn(left,!right)+btn(rightOpt,right)+"</div>"}
 function switchRows(){return '<div class="switch-line"><div class="switch-group"><span class="switch-label">'+icon("globe",14)+t("ভাষা","Lang")+"</span>"+slideSwitch("lang")+'</div>'+
  '<div class="switch-group"><span class="switch-label">'+icon(effectiveDark()?"moon":"sun",14)+t("থিম","Theme")+"</span>"+slideSwitch("theme")+"</div></div>"}
+function ricePicker(){
+ const cur=chosenRiceVariety();
+ return '<div class="chips" role="group" aria-label="'+t("খোলা চালের ধরন","Loose rice variety")+'">'+
+ RICE_VARIETIES.map(v=>{const f=foodById(v.foodId);const price=ricePriceOf(v);
+  const approx=v.approx&&!riceOwnPrice(v)&&!(remotePrices&&remotePrices.prices&&remotePrices.prices[v.priceId]>0);
+  return '<button type="button" class="chip '+(cur.id===v.id?"on":"")+'" data-act="set-rice" data-v="'+v.id+'" aria-pressed="'+(cur.id===v.id)+'">'+
+   icon("rice",18)+esc(S.lang==="bn"?v.bn:v.en)+' <span class="cnt">'+money(price)+"/"+t("কেজি","kg")+
+   (approx?" ("+t("আনুমানিক","approx")+")":"")+"</span>"+
+   (v.special?' <span class="badge amber">'+t("বিরিয়ানি/পোলাও","biryani/polao")+"</span>":"")+"</button>"}).join("")+"</div>"+
+ '<p class="sub">'+icon("rice",15)+" "+
+  t("সবাই একই চাল খায় না, তাই দামও এক নয়। বেশিরভাগ বাসায় খোলা চালই চলে, প্যাকেটের চাল নয়, তাই এখানে খোলা চালের কেজি দাম ধরা হয়েছে। প্রতিদিনের ভাত হবে আপনার বেছে নেওয়া চালে; বিরিয়ানি, পোলাও ও কাচ্চিতে সবসময় চিনিগুঁড়া চালের হিসাব হবে। নিজের বাজারের দাম আলাদা হলে সেটিংস → দাম-এ বসিয়ে দিন, সেটাই চলবে।",
+    "Not everyone eats the same rice, so the price is not the same either. Most homes use loose rice, not packet rice, so loose per-kg prices are used here. Daily rice follows your choice; biryani, polao and kacchi always count chinigura. If your market price differs, enter it in Settings, Prices, and yours stays.")+"</p>"}
 function oilPicker(){return '<div class="grid2" role="group" aria-label="'+t("তেলের ধরন","Oil type")+'">'+OIL_OPTIONS.map(o=>
  '<button type="button" class="chip '+(S.oil===o.id?"on":"")+'" data-act="set-oil" data-v="'+o.id+'" style="justify-content:center">'+icon("oil",20)+esc(langName(o))+"</button>").join("")+"</div>"+
  '<p class="sub">'+esc(S.lang==="bn"?oilOption(S.oil).tierBn:oilOption(S.oil).tierEn)+"</p>"+
@@ -7303,7 +7387,7 @@ function allergyPicker(groups,groupAct,foods,foodAct){
   return h+"</div>"}
  h+='<div class="dislike-list" role="group" aria-label="'+t("সব খাবারের তালিকা","All foods")+'">';
  let shown=0;
- for(const cat of FOOD_CATEGORIES){const list=FOODS.filter(f=>f.id!=="spices"&&categoryOfFoodId(f.id)===cat.id&&match(f));if(!list.length)continue;shown+=list.length;
+ for(const cat of FOOD_CATEGORIES){const list=FOODS.filter(f=>f.id!=="spices"&&f.id!=="rice"&&categoryOfFoodId(f.id)===cat.id&&match(f));if(!list.length)continue;shown+=list.length;
   h+='<h4 style="--cat:'+cat.color+'">'+icon(cat.icon,17)+" "+esc(langName(cat))+'</h4><div class="chips" style="margin-top:4px">'+
    list.map(f=>'<button type="button" class="chip '+(selected.includes(f.id)?"on":"")+'" data-act="'+foodAct+'" data-v="'+f.id+'" aria-pressed="'+selected.includes(f.id)+'">'+icon(f.icon,17)+esc(langName(f))+(selected.includes(f.id)?" "+icon("check",15):"")+"</button>").join("")+"</div>"}
  if(!shown)h+='<p class="sub">'+t("কোনো খাবার মিলল না, অন্য নামে খুঁজুন।","No food matches, try another name.")+"</p>";
@@ -7330,7 +7414,7 @@ function dislikePicker(m){const selected=m.dislikes||[];const q=dislikeQ.trim().
   return h+"</div>"}
  h+='<div class="dislike-list" role="group" aria-label="'+t("সব খাবারের তালিকা","All foods")+'">';
  let shown=0;
- for(const cat of FOOD_CATEGORIES){const foods=FOODS.filter(f=>f.id!=="spices"&&categoryOfFoodId(f.id)===cat.id&&match(f));if(!foods.length)continue;shown+=foods.length;
+ for(const cat of FOOD_CATEGORIES){const foods=FOODS.filter(f=>f.id!=="spices"&&f.id!=="rice"&&categoryOfFoodId(f.id)===cat.id&&match(f));if(!foods.length)continue;shown+=foods.length;
   h+='<h4 style="--cat:'+cat.color+'">'+icon(cat.icon,17)+" "+esc(langName(cat))+'</h4><div class="chips" style="margin-top:4px">'+
    foods.map(f=>'<button type="button" class="chip '+(selected.includes(f.id)?"on":"")+'" data-act="m-dislike" data-v="'+f.id+'" aria-pressed="'+selected.includes(f.id)+'">'+icon(f.icon,17)+esc(langName(f))+(selected.includes(f.id)?" "+icon("check",15):"")+"</button>").join("")+"</div>"}
  if(!shown)h+='<p class="sub">'+t("কোনো খাবার মিলল না, অন্য নামে খুঁজুন।","No food matches, try another name.")+"</p>";
@@ -7462,6 +7546,7 @@ function obBudgetBody(){
   [[true,t("হ্যাঁ, ফ্রিজ আছে","Yes, fridge")],[false,t("না, ফ্রিজ নেই","No fridge")]].map(([v,l])=>'<button type="button" class="'+(S.fridge===v?"on":"")+'" data-act="set-fridge" data-v="'+v+'">'+icon("storage",20)+l+"</button>").join("")+"</div>"+
   '<label>'+t("বাজার কীভাবে করেন?","How do you shop?")+'</label><div class="seg">'+
   [["daily",t("প্রতিদিন","Daily")],["weekly",t("সাপ্তাহিক","Weekly")],["monthly",t("মাসিক","Monthly")]].map(([v,l])=>'<button type="button" class="'+(S.shopping===v?"on":"")+'" data-act="set-shopping" data-v="'+v+'">'+icon("basket",20)+l+"</button>").join("")+"</div>"+
+  '<label>'+t("বাসায় কোন খোলা চাল খান?","Which loose rice do you eat at home?")+"</label>"+ricePicker()+
   '<label>'+t("রান্নায় কোন তেল ব্যবহার করেন?","Which cooking oil do you use?")+"</label>"+oilPicker()+
   '<label>'+t("খাদ্যাভ্যাস","Diet")+"</label>"+dietPicker()+
   (isSolo()?''
@@ -9281,7 +9366,9 @@ function pantryItemName(x){if(x.foodId.startsWith("spice:"))return langName(spic
 function pantryItemIcon(x){if(x.foodId.startsWith("spice:"))return"spice";const f=foodById(x.foodId);return f?f.icon:"leaf"}
 function pantryItemCat(x){if(x.foodId.startsWith("spice:"))return"spice";return categoryOfFoodId(x.foodId)}
 function pantryQtyLabel(x){if(x.foodId.startsWith("spice:"))return bnNum(Math.round(x.grams))+" "+t("গ্রাম","g");const f=foodById(x.foodId);return f?qtyLabel(f,x.grams):bnNum(Math.round(x.grams))+"g"}
-function isLowStock(x){const needs=todayNeeds().find(n=>n.food.id===x.foodId);if(needs)return needs.missingGrams>1;return x.grams<100}
+function isLowStock(x){const needs=todayNeeds().find(n=>n.food.id===x.foodId||
+ (RICE_FOOD_IDS.includes(n.food.id)&&n.food.id!=="rice-chinigura"&&(RICE_FOOD_IDS.includes(x.foodId)||x.foodId==="rice")&&x.foodId!=="rice-chinigura"));
+ if(needs)return needs.missingGrams>1;return x.grams<100}
 function pantryItemHtml(x){
  const expired=x.expiry&&x.expiry<todayStr();
  const soon=x.expiry&&!expired&&x.expiry<=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
@@ -9323,7 +9410,7 @@ function renderStorage(){const needs=todayNeeds(),spiceNeeds=todaySpiceNeeds();
  // 2) Add bazaar, clear name, three clear kinds inside
  const q=storageQ.trim().toLowerCase();
  const segOfFood=f=>segmentOfFoodId(f.id);
- const foodOpts=storageAddSeg==="spice"?[]:FOODS.filter(f=>
+ const foodOpts=storageAddSeg==="spice"?[]:FOODS.filter(f=>f.id!=="rice"&&
    (storageAddSeg==="all"||segOfFood(f)===storageAddSeg)&&
    (!q||f.bn.includes(q)||f.en.toLowerCase().includes(q)));
  const spiceOpts=(storageAddSeg==="all"||storageAddSeg==="spice")
@@ -9482,7 +9569,7 @@ function bazaarData(mode){
   const food=foodById(x.foodId);if(!food||!(x.grams>0))continue;
   let item=items.find(i=>i.food.id===food.id);
   if(!item){
-   item={food,edibleGrams:0,needGrams:0,stockGrams:stockGrams(food.id),stock:stockGrams(food.id),
+   item={food,edibleGrams:0,needGrams:0,stockGrams:stockForItem({food}),stock:stockForItem({food}),
     missingGrams:0,buyGrams:0,leftoverGrams:0,shortageGrams:0,needCost:0,extraOnly:true};
    items.push(item);
   }
@@ -9613,7 +9700,7 @@ function bazaarListHtml(mode){const{items,spices,coveredItems,coveredSpices,tota
    "</ul></details>";
  h+='<div id="bz-add-'+mode+'" class="anchor mt" style="border-top:1px solid var(--border);padding-top:12px"><h3>'+icon("plus",20)+t("আরো যোগ করুন","Add something to the list")+"</h3>"+
  '<select id="bz-add-food" aria-label="'+t("কী কিনতে চান?","What do you want to buy?")+'">'+
- FOOD_CATEGORIES.map(cat=>'<optgroup label="'+escAttr(langName(cat))+'">'+FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id).map(f=>'<option value="'+f.id+'">'+esc(langName(f))+" ("+unitLabel(f)+")</option>").join("")+"</optgroup>").join("")+"</select>"+
+ FOOD_CATEGORIES.map(cat=>'<optgroup label="'+escAttr(langName(cat))+'">'+FOODS.filter(f=>f.id!=="rice"&&categoryOfFoodId(f.id)===cat.id).map(f=>'<option value="'+f.id+'">'+esc(langName(f))+" ("+unitLabel(f)+")</option>").join("")+"</optgroup>").join("")+"</select>"+
  '<div class="bz-edit"><div class="fld"><label>'+t("পরিমাণ","Quantity")+'</label><input id="bz-add-qty" type="number" min="0" step="any" inputmode="decimal" value="1"></div>'+
  '<button class="btn" data-act="bazaar-add" data-v="'+mode+'">'+icon("plus",18)+t("যোগ করুন","Add")+"</button></div>"+
  
@@ -9677,13 +9764,17 @@ function renderBazaar(section){const schedule=S.shopping==="daily"?t("প্র�
    ["sack",t("শুকনা বাজার ও মশলা: চাল, ডাল, লবণ, তেল","Dry goods & spices: rice, dal, salt, oil"),t("মাসে একবার কিনুন","Buy once a month")]]
   .map(([ic,label,sub])=>'<button type="button" data-act="shopping-sec" data-v="list"><span class="ic">'+icon(ic,20)+'</span><span class="grow"><b>'+esc(label)+"</b><small>"+esc(sub)+"</small></span>"+icon("chevron",18)+"</button>").join("")+"</div>"+
   '<label>'+t("বাজার কীভাবে করেন?","How do you shop?")+'</label><div class="seg">'+[["daily",t("প্রতিদিন","Daily")],["weekly",t("সাপ্তাহিক","Weekly")],["monthly",t("মাসিক","Monthly")]].map(([v,l])=>'<button class="'+(S.shopping===v?"on":"")+'" data-act="set-shopping" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
-  '<label>'+t("বাসায় ফ্রিজ আছে?","Do you have a fridge?")+'</label><div class="seg seg2">'+[[true,t("হ্যাঁ","Yes")],[false,t("না","No")]].map(([v,l])=>'<button class="'+(S.fridge===v?"on":"")+'" data-act="set-fridge" data-v="'+v+'">'+l+"</button>").join("")+"</div></div>";
+  '<label>'+t("বাসায় ফ্রিজ আছে?","Do you have a fridge?")+'</label><div class="seg seg2">'+[[true,t("হ্যাঁ","Yes")],[false,t("না","No")]].map(([v,l])=>'<button class="'+(S.fridge===v?"on":"")+'" data-act="set-fridge" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
+  '<label>'+t("খোলা চালের ধরন, বদলালে বাজার ও খরচ সাথে সাথে বদলাবে","Loose rice variety, bazaar and cost update instantly")+"</label>"+ricePicker()+"</div>";
  const priceQl=priceQ.trim().toLowerCase();
- const priceMatch=f=>!priceQl||f.bn.toLowerCase().includes(priceQl)||f.en.toLowerCase().includes(priceQl)||f.id.includes(priceQl);
+ const priceMatch=f=>f.id!=="rice"&&(!priceQl||f.bn.toLowerCase().includes(priceQl)||f.en.toLowerCase().includes(priceQl)||f.id.includes(priceQl)||
+  (riceVarietyByFoodId(f.id)&&(riceVarietyByFoodId(f.id).bn.includes(priceQl)||riceVarietyByFoodId(f.id).en.toLowerCase().includes(priceQl))));
  let pricesHtml='<div id="bz-stores" class="anchor card"><h2>'+icon("market",24)+t("আজকের দাম জানুন","Today's prices")+"</h2>"+
   '<div class="mt"><input type="search" data-price-q value="'+escAttr(priceQ)+'" autocomplete="off" placeholder="'+t("খাবারের নাম লিখে দাম খুঁজুন","Search a food to see its price")+'" aria-label="'+t("দাম খুঁজুন","Search prices")+'"></div>'+
   FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id&&priceMatch(f));if(!foods.length)return "";
-   return '<h3 class="mt" style="--cat:'+cat.color+'">'+icon(cat.icon,18)+" "+esc(langName(cat))+'</h3><table>'+foods.map(f=>'<tr><td>'+esc(langName(f))+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+(foodInSeason(f)?"":' <span class="badge amber">'+t("সিজন না","off-season")+"</span>")+'</td><td class="num">'+money(priceOf(f))+"/"+unitLabel(f)+"</td></tr>").join("")+"</table>"}).join("")+
+   return '<h3 class="mt" style="--cat:'+cat.color+'">'+icon(cat.icon,18)+" "+esc(langName(cat))+'</h3><table>'+foods.map(f=>{const rv=riceVarietyByFoodId(f.id);
+    const approx=rv&&rv.approx&&!riceOwnPrice(rv)&&!(remotePrices&&remotePrices.prices&&remotePrices.prices[rv.priceId]>0);
+    return '<tr><td>'+esc(langName(f))+(rv&&chosenRiceVariety().id===rv.id?' <span class="badge">'+t("আপনার চাল","your rice")+"</span>":"")+(rv&&rv.special?' <span class="badge amber">'+t("বিরিয়ানি/পোলাও","biryani/polao")+"</span>":"")+(approx?' <span class="badge amber">'+t("আনুমানিক","approx")+"</span>":"")+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+(foodInSeason(f)?"":' <span class="badge amber">'+t("সিজন না","off-season")+"</span>")+'</td><td class="num">'+money(priceOf(f))+"/"+unitLabel(f)+"</td></tr>"}).join("")+"</table>"}).join("")+
   (FOODS.some(priceMatch)?"":'<p class="sub mt">'+t("এই নামে কিছু মেলেনি।","Nothing matches that name.")+"</p>")+
   '<p class="sub mt" style="font-size:12.5px">'+t("দাম সম্পর্কে: ","About prices: ")+"</p>"+
   priceInfoHtml()+stalePriceHtml()+
@@ -9928,6 +10019,7 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
   
   '<label>'+t("ফ্রিজ আছে?","Fridge?")+'</label><div class="seg seg2">'+[[true,t("হ্যাঁ","Yes")],[false,t("না","No")]].map(([v,l])=>'<button class="'+(S.fridge===v?"on":"")+'" data-act="set-fridge" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
   '<label>'+t("বাজারের ধরন","Shopping style")+'</label><div class="seg">'+[["daily",t("প্রতিদিন","Daily")],["weekly",t("সাপ্তাহিক","Weekly")],["monthly",t("মাসিক","Monthly")]].map(([v,l])=>'<button class="'+(S.shopping===v?"on":"")+'" data-act="set-shopping" data-v="'+v+'">'+l+"</button>").join("")+"</div>"+
+  '<label>'+t("খোলা চালের ধরন","Loose rice variety")+"</label>"+ricePicker()+
   '<label>'+t("তেলের ধরন","Oil type")+"</label>"+oilPicker()+
   '<label>'+t("খাদ্যাভ্যাস","Diet")+"</label>"+dietPicker()+
   '<label>'+(isSolo()?t("আপনার অ্যালার্জি","Your allergies"):t("পরিবারের অ্যালার্জি","Family allergies"))+"</label>"+allergyPicker(S.allergies,"h-allergy",S.allergyFoods||[],"h-allergy-food")+
@@ -9957,9 +10049,11 @@ function renderSettings(){const secs=[["budget","budget",t("বাজেট","Bu
   '<p class="sub">'+t("নিজের দাম লিখলে সেটাই চলবে, প্রতিদিনের আপডেটে বদলাবে না। ঘর খালি করলেই আবার প্রতিদিনের দাম চলবে।","A price you type here stays and daily updates will not change it. Clear the box to go back to the daily price.")+"</p>"+
   (S.pricesUpdated?'<p class="sub">'+t("আপনি শেষ নিজের দাম বসিয়েছেন: ","You last entered your own price: ")+esc(S.pricesUpdated)+"</p>":"")+stalePriceHtml()+
   '<p class="sub mt">'+t("আজকের বাজার দর: ","Today's market rates: ")+priceSourceTextHtml()+"</p>"+
-  FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>categoryOfFoodId(f.id)===cat.id);if(!foods.length)return "";
+  '<label>'+t("খোলা চালের ধরন","Loose rice variety")+"</label>"+ricePicker()+
+  FOOD_CATEGORIES.map(cat=>{const foods=FOODS.filter(f=>f.id!=="rice"&&categoryOfFoodId(f.id)===cat.id);if(!foods.length)return "";
    return '<details class="coll"><summary><span style="--cat:'+cat.color+'">'+icon(cat.icon,20)+"</span>"+esc(langName(cat))+'<span class="chev">'+icon("chevron",20)+"</span></summary>"+
-   foods.map(f=>'<div class="row mt"><div class="grow"><b>'+esc(langName(f))+'</b> '+nutriBtn("food",f.id)+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+'<div class="sub">'+t("প্রতিদিনের দাম ","daily price ")+money(f.refPrice)+"/"+unitLabel(f)+'</div></div><input type="number" min="0" step="any" style="width:120px" data-price="'+f.id+'" value="'+priceOf(f)+'" aria-label="'+escAttr(langName(f))+'"></div>').join("")+"</details>"}).join("")+
+   foods.map(f=>{const rv=riceVarietyByFoodId(f.id);const approx=rv&&rv.approx&&!riceOwnPrice(rv)&&!(remotePrices&&remotePrices.prices&&remotePrices.prices[rv.priceId]>0);
+    return '<div class="row mt"><div class="grow"><b>'+esc(langName(f))+'</b> '+nutriBtn("food",f.id)+(rv&&chosenRiceVariety().id===rv.id?' <span class="badge">'+t("আপনার চাল","your rice")+"</span>":"")+(approx?' <span class="badge amber">'+t("আনুমানিক দাম, নিজেরটা বসান","approx price, enter yours")+"</span>":"")+(ownPrice(f.id)?' <span class="badge">'+t("নিজের দাম","your price")+"</span>":"")+'<div class="sub">'+t("প্রতিদিনের দাম ","daily price ")+money(f.refPrice)+"/"+unitLabel(f)+'</div></div><input type="number" min="0" step="any" style="width:120px" data-price="'+f.id+'" value="'+priceOf(f)+'" aria-label="'+escAttr(langName(f))+'"></div>'}).join("")+"</details>"}).join("")+
   '<button class="btn block" data-act="save-settings">'+icon("check",20)+t("দাম সংরক্ষণ করুন","Save prices")+"</button>";
  if(settingsSection==="app")body=switchRows()+
   '<label>'+t("অঙ্ক","Numerals")+'</label><div class="seg seg2">'+
@@ -10236,7 +10330,7 @@ function deductRecipe(r,portions){
   let left=item.needGrams;
   const legacyIds=item.isSpice?(item.spiceId==="jira"?["spice:bhaja-jira","spice:shahjira"]:[])
     :Object.keys(SPICE_FOOD_MAP).filter(k=>SPICE_FOOD_MAP[k]===foodId).map(k=>"spice:"+k);
-  for(const stockId of [foodId,...legacyIds]){
+  for(const stockId of [...riceStockIdsFor(foodId),...legacyIds]){
    for(const x of S.pantry.filter(p=>p.foodId===stockId)){
     const take=Math.min(x.grams,left);
     if(take>0){x.grams=Math.round((x.grams-take)*10)/10;left-=take;
@@ -10472,6 +10566,8 @@ const actions={
  "set-fridge":v=>{S.fridge=v==="true";save();render()},
  "set-shopping":v=>{S.shopping=v;save();render()},
  "set-oil":v=>{S.oil=v;save();render()},
+ "set-rice":v=>{if(!RICE_VARIETY_IDS.includes(v))return;S.riceVariety=v;save();render();
+  const rv=riceVarietyById(v);toast(t("চাল: ","Rice: ")+(S.lang==="bn"?rv.bn:rv.en)+" · "+money(ricePriceOf(rv))+"/"+t("কেজি (খোলা)","kg (loose)"))},
  "set-diet":v=>{S.diet=v;save();render()},
  "h-allergy":v=>{S.allergies=S.allergies.includes(v)?S.allergies.filter(x=>x!==v):[...S.allergies,v];save();render()},
  "h-allergy-food":v=>{if(!Array.isArray(S.allergyFoods))S.allergyFoods=[];S.allergyFoods=S.allergyFoods.includes(v)?S.allergyFoods.filter(x=>x!==v):[...S.allergyFoods,v];save();render()},
@@ -10895,8 +10991,9 @@ function flushPendingEdits(){
    if(isFinite(v)&&v>=1000)S.budget=Math.round(v)}
   document.querySelectorAll("[data-price]").forEach(el=>{
    const v=parseFloat(normalizeDigits(el.value)),f=foodById(el.dataset.price);
-   if(f&&v>0&&v!==f.refPrice&&v>=f.refPrice/6&&v<=f.refPrice*6&&S.prices[el.dataset.price]!==v){
-    S.prices[el.dataset.price]=v;S.pricesUpdated=todayStr()}})}catch(e){}
+   const rv=f?riceVarietyByFoodId(f.id):null;const key=rv?rv.priceId:el.dataset.price;
+   if(f&&v>0&&v!==f.refPrice&&v>=f.refPrice/6&&v<=f.refPrice*6&&S.prices[key]!==v){
+    S.prices[key]=v;if(rv)delete S.prices[rv.foodId];S.pricesUpdated=todayStr()}})}catch(e){}
  if(loadErrorRaw)return;
  if(S.onboarded||S.budget>0||S.mode)save()}
 window.addEventListener("pagehide",flushPendingEdits);
@@ -11010,8 +11107,9 @@ document.addEventListener("input",e=>{const el=e.target;
 function commitPriceInput(el){const v=parseFloat(normalizeDigits(el.value));const f=foodById(el.dataset.price);
  // Typing the daily price itself keeps the daily auto-update instead of
  // freezing today's number forever. Clearing the box = daily price.
- if(!(v>0)||(f&&v===f.refPrice))delete S.prices[el.dataset.price];
- else if(!f||(v>=f.refPrice/6&&v<=f.refPrice*6)){S.prices[el.dataset.price]=v;S.pricesUpdated=todayStr()}
+ const rv=f?riceVarietyByFoodId(f.id):null;const key=rv?rv.priceId:el.dataset.price;
+ if(!(v>0)||(f&&v===f.refPrice)){delete S.prices[key];if(rv)delete S.prices[rv.foodId]}
+ else if(!f||(v>=f.refPrice/6&&v<=f.refPrice*6)){S.prices[key]=v;if(rv)delete S.prices[rv.foodId];S.pricesUpdated=todayStr()}
  save()}
 document.addEventListener("change",e=>{const el=e.target;
  if(el.matches("[data-price]")){commitPriceInput(el);return}
