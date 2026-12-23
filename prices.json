@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-22",
+ "updatedAt": "2026-12-23",
  "source": "Shwapno + Prince Bazar average",
  "prices": {
   "rice": 96.0,
@@ -11,8 +11,8 @@
   "mustard-oil": 367.5,
   "egg": 15.58,
   "milk": 147.5,
-  "potato": 41.5,
-  "onion": 53.75,
+  "potato": 40.5,
+  "onion": 55.0,
   "tomato": 120.0,
   "carrot": 75.0,
   "pumpkin": 60.0,
@@ -20,7 +20,7 @@
   "sugar": 116.25,
   "salt": 42.0,
   "chicken": 290.0,
-  "rui": 320.0,
+  "rui": 310.0,
   "ilish": 2528.99,
   "shrimp": 1034.44,
   "ada": 196.25,
@@ -28,7 +28,7 @@
   "kachamorich": 100.0,
   "lebu": 12.5,
   "shosha": 67.5,
-  "begun": 127.5,
+  "begun": 130.0,
   "muri": 150.0,
   "suji": 100.0,
   "maida": 82.5,
@@ -37,6 +37,7 @@
   "spice:holud": 66.0,
   "spice:morich": 70.0,
   "spice:dhonia": 57.5,
-  "spice:jira": 161.25
+  "spice:jira": 161.25,
+  "pangas": 150.0
  }
 }
